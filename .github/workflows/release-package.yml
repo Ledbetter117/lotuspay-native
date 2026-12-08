@@ -1,0 +1,47 @@
+name: Package Standalone iPhone PWA Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  release:
+    name: Build, Verify & Package Release Archive
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: ".nvmrc"
+          cache: "npm"
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npm run package:release
+
+      - name: Upload Release Zip & SHA256SUMS Artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: lotuspay-iphone-pwa-release
+          path: |
+            release/*.zip
+            release/SHA256SUMS.txt
+
+      - name: Attach Release Assets to GitHub Release (on tag push)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          gh release create "$TAG" release/*.zip release/SHA256SUMS.txt \
+            --title "LotusPay $TAG (Standalone iPhone PWA)" \
+            --generate-notes

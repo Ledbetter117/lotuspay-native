@@ -1,0 +1,47 @@
+name: Bug Report (Nurse / User Issue)
+description: Report a display bug, pay calculation mismatch, or iPhone install issue
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        🔒 **Privacy Reminder:** Do **NOT** share personal hospital names, real paychecks, SSNs, or personal credentials here.
+        Use **Profile → Copy Support Diagnostics (No Pay Data)** inside LotusPay to paste safe app details below!
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe what looked off or didn't work as expected.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce (use fake example numbers if pay-related)
+      placeholder: |
+        1. Opened LotusPay on iPhone Home Screen
+        2. Logged a 12h night shift (19:00–07:00)
+        3. Expected ... but saw ...
+    validations:
+      required: true
+
+  - type: dropdown
+    id: device
+    attributes:
+      label: Device & Mode
+      options:
+        - iPhone — Home Screen App (Safari PWA)
+        - iPhone — Safari Browser Tab
+        - Android — Chrome PWA / Browser
+        - Desktop Browser
+    validations:
+      required: true
+
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Safe Diagnostic Summary (Zero Pay Data)
+      description: Paste the output from Profile → Copy Support Diagnostics (No Pay Data).
+      render: text

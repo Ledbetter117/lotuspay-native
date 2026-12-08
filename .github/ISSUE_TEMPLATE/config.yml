@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security & Privacy Policy
+    url: ../../blob/main/SECURITY.md
+    about: Report a security or privacy vulnerability privately rather than opening a public issue.
+  - name: iPhone Install & Quick Start Guide
+    url: ../../blob/main/docs/IPHONE-INSTALL-GUIDE.md
+    about: Step-by-step instructions for installing LotusPay locally on iPhone Safari.

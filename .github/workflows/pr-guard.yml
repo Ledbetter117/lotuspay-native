@@ -1,0 +1,301 @@
+name: PR Guard Overwatch
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+concurrency:
+  group: pr-guard-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # ============================================================================
+  # GATE 1: Repo Sentinel — Secrets, Credentials, Personal Paths & Large Files
+  # ============================================================================
+  sentinel-hygiene:
+    name: "Guard 1 · Repo Sentinel & Hygiene"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+
+      - name: Gitleaks secret scan
+        uses: gitleaks/gitleaks-action@cb7149a9b57195b609c63e8518d2c6056677d2d0 # v2.3.7
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Block tracked secrets, .env, AI workspace files, personal paths, & >500KB assets
+        run: |
+          set -euo pipefail
+          FAIL=0
+
+          ENV_FILES=$(git ls-files | grep -iE '(^|/)\.env(\.|$)' | grep -vE '\.(example|template)$' || true)
+          if [ -n "$ENV_FILES" ]; then
+            echo "::error::Tracked .env files detected: $ENV_FILES"
+            FAIL=1
+          fi
+
+          CRED_FILES=$(git ls-files | grep -iE '\.(pem|key|p12|pfx|credentials|keystore|jks|tfstate)$' || true)
+          if [ -n "$CRED_FILES" ]; then
+            echo "::error::Tracked credential/key files detected: $CRED_FILES"
+            FAIL=1
+          fi
+
+          AGENT_FILES=$(git ls-files | grep -iE '(^|/)(\.claude/|CLAUDE\.md$)' || true)
+          if [ -n "$AGENT_FILES" ]; then
+            echo "::error::Internal AI workspace files tracked: $AGENT_FILES"
+            FAIL=1
+          fi
+
+          LOCAL_PATHS=$(git grep -nE '([A-Za-z]:\\Users\\|/Users/[A-Za-z0-9._-]+/)' -- ':!package-lock.json' ':!scripts/export_clean_github_repo.mjs' ':!.github/workflows/pr-guard.yml' || true)
+          if [ -n "$LOCAL_PATHS" ]; then
+            echo "::error::Personal local machine path detected in repo:"
+            echo "$LOCAL_PATHS"
+            FAIL=1
+          fi
+
+          LARGE_FILES=$(git ls-files -z | xargs -0 -r stat -c '%s %n' | awk '$1 > 512000 && $2 != "package-lock.json" { print $0 }' || true)
+          if [ -n "$LARGE_FILES" ]; then
+            echo "::error::Tracked file exceeds 500 KB budget:"
+            echo "$LARGE_FILES"
+            FAIL=1
+          fi
+
+          exit "$FAIL"
+
+  # ============================================================================
+  # GATE 2: Local-First Privacy, Strict CSP & No-Float-Currency Invariants
+  # ============================================================================
+  privacy-and-invariants:
+    name: "Guard 2 · Privacy, CSP & Engine Invariants"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Verify zero outbound network telemetry/tracking in src/
+        run: |
+          set -euo pipefail
+          BAD_NET=$(git grep -nE '(fetch\s*\(\s*["'\''`]https?://|XMLHttpRequest|sendBeacon|google-analytics|googletagmanager|mixpanel|segment\.io|sentry\.io|posthog)' -- 'src/' || true)
+          if [ -n "$BAD_NET" ]; then
+            echo "::error::Outbound network or tracking call violates LotusPay 100% local-first guarantee:"
+            echo "$BAD_NET"
+            exit 1
+          fi
+
+      - name: Verify strict Content-Security-Policy & iPhone PWA meta tags in index.html
+        run: |
+          set -euo pipefail
+          grep -q "default-src 'self'" index.html
+          grep -q "connect-src 'self'" index.html
+          grep -q "frame-src 'none'" index.html
+          grep -q "object-src 'none'" index.html
+          grep -q 'rel="apple-touch-icon"' index.html
+          grep -q 'name="apple-mobile-web-app-capable" content="yes"' index.html
+          test -f public/apple-touch-icon.png
+          test -f public/icon-192.png
+          test -f public/icon-512.png
+
+      - name: Verify exact BigInt currency math discipline in src/engine/
+        run: |
+          set -euo pipefail
+          BAD_FLOAT=$(git grep -nE '(parseFloat\s*\(|Number\([^)]*Cents)' -- 'src/engine/' || true)
+          if [ -n "$BAD_FLOAT" ]; then
+            echo "::error::Floating-point currency conversion detected in src/engine/ (use BigInt integer cents):"
+            echo "$BAD_FLOAT"
+            exit 1
+          fi
+
+  # ============================================================================
+  # GATE 3: TypeScript Strict, Unit/Property/Stress/Token Suite & PWA Build Gate
+  # ============================================================================
+  build-and-unit:
+    name: "Guard 3 · Typecheck, Pay Math Suite & PWA Bundle"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: ".nvmrc"
+          cache: "npm"
+
+      - name: Install dependencies (reproducible lockfile)
+        run: npm ci
+
+      - name: Strict TypeScript check
+        run: npm run typecheck
+
+      - name: Run full Vitest suite (Worked Examples, Mutants, Properties, Tokens, Stress, 2-Month ED)
+        run: npm test
+
+      - name: Production build & iPhone PWA artifact verification
+        run: |
+          set -euo pipefail
+          npm run build
+          node -e '
+            const fs = require("node:fs");
+            const manifest = JSON.parse(fs.readFileSync("dist/precache-manifest.json", "utf8"));
+            if (!Array.isArray(manifest.urls) || manifest.urls.length < 8 || manifest.urls.length > 25) {
+              throw new Error(`Precache manifest count out of bounds: ${manifest.urls?.length}`);
+            }
+            const sw = fs.readFileSync("dist/sw.js", "utf8");
+            if (sw.includes("__LOTUS_CACHE_NAME__") || !sw.includes(manifest.version)) {
+              throw new Error("dist/sw.js cache version stamp mismatch!");
+            }
+            for (const req of ["dist/apple-touch-icon.png", "dist/icon-192.png", "dist/icon-512.png", "dist/manifest.webmanifest"]) {
+              if (!fs.existsSync(req)) throw new Error(`Missing required iOS PWA file: ${req}`);
+            }
+            console.log(`PWA Guard OK: ${manifest.version} (${manifest.urls.length} precached URLs)`);
+          '
+
+      - name: Upload built dist for E2E job
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: lotuspay-dist
+          path: dist/
+          retention-days: 1
+
+  # ============================================================================
+  # GATE 4: Phone (390x844) + Desktop (1280x800) Playwright E2E, Offline & A11y
+  # ============================================================================
+  e2e-and-a11y:
+    name: "Guard 4 · Phone/Desktop E2E, Offline PWA & WCAG 2.2 AA"
+    needs: [build-and-unit]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: ".nvmrc"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Download verified dist/
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: lotuspay-dist
+          path: dist/
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run full Phone + Desktop E2E & 2-Month ED Stress Suite
+        run: npx playwright test --reporter=list
+
+  # ============================================================================
+  # GATE 5: PR Guard Overwatch — Risk-Zone Guidance & Human Review Checklist
+  # ============================================================================
+  overwatch-guidance:
+    name: "Guard 5 · PR Overwatch Review Guidance"
+    if: github.event_name == 'pull_request'
+    needs: [sentinel-hygiene, privacy-and-invariants, build-and-unit, e2e-and-a11y]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+
+      - name: Analyze PR risk zones & post Overwatch Guidance
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        with:
+          script: |
+            const { execSync } = require('node:child_process');
+            const pr = context.payload.pull_request;
+            const baseSha = pr.base.sha;
+            const headSha = pr.head.sha;
+            const changed = execSync(`git diff --name-only ${baseSha}...${headSha}`, { encoding: 'utf8' })
+              .split('\n')
+              .map((s) => s.trim())
+              .filter(Boolean);
+
+            const zones = [];
+            const guidance = [];
+
+            const hasEngine = changed.some((f) => f.startsWith('src/engine/'));
+            const hasStorage = changed.some((f) => f.startsWith('src/storage/'));
+            const hasPwa = changed.some((f) => f === 'public/sw.js' || f === 'public/manifest.webmanifest' || f === 'vite.config.ts' || f === 'index.html' || f === 'src/main.tsx');
+            const hasTokens = changed.some((f) => f.startsWith('tokens/') || f === 'src/styles/lotus.css');
+            const hasUi = changed.some((f) => f.startsWith('src/components/') || f === 'src/App.tsx');
+            const hasTests = changed.some((f) => f.startsWith('tests/'));
+            const hasCi = changed.some((f) => f.startsWith('.github/'));
+
+            if (hasEngine) {
+              zones.push('`Pay Engine (BigInt / OT / Reconcile)`');
+              guidance.push('- **Pay Engine touched:** Confirm exact `BigInt` integer-cent math, `0¢` cross-month OT conservation, and unit/property test additions.');
+            }
+            if (hasStorage) {
+              zones.push('`Local Storage / Recovery`');
+              guidance.push('- **Storage touched:** Confirm schema migration safety, `readOnlyRecovery` non-destructive guarantee, and backup/restore compatibility.');
+            }
+            if (hasPwa) {
+              zones.push('`iPhone PWA / Service Worker / CSP`');
+              guidance.push('- **PWA / SW touched:** Confirm base-path (`./`) portability, `apple-touch-icon.png` intact, and zero offline `503` errors in Safari/Chromium.');
+            }
+            if (hasTokens) {
+              zones.push('`Botanical Design Tokens / CSS`');
+              guidance.push('- **Tokens / CSS touched:** Confirm all 4 Lotus themes (`Lotus Dawn`, `Lavender Lotus`, `Jade Pond`, `Moonlit Lotus`) pass WCAG 2.2 AA (`>= 4.5:1` text, `>= 3.0:1` control borders).');
+            }
+            if (hasUi) {
+              zones.push('`UI Components / A11y`');
+              guidance.push('- **UI touched:** Verify 390px iPhone viewport (no horizontal overflow, `16px` inputs to avoid iOS zoom, 44px touch targets, modal focus trap).');
+            }
+            if (hasCi) {
+              zones.push('`CI / PR Guard Workflows`');
+              guidance.push('- **CI/Security touched:** Review workflow `permissions:` remain least-privilege and never weaken PR Guard gates.');
+            }
+            if ((hasEngine || hasStorage || hasUi) && !hasTests) {
+              guidance.push('- **⚠️ Overwatch Advisory:** Production code changed with **no files modified under `tests/`** — confirm whether a regression test should be added.');
+            }
+
+            const marker = '<!-- lotuspay-pr-guard-overwatch -->';
+            const body = [
+              marker,
+              '## 🛡️ LotusPay PR Guard Overwatch',
+              '',
+              `**Status:** All automated gates passed (Repo Sentinel, Privacy/CSP, BigInt Math Suite, PWA Bundle, Phone/Desktop E2E & WCAG 2.2 AA).`,
+              `**Files changed:** ${changed.length} | **Risk zones:** ${zones.length ? zones.join(', ') : '`Docs / Metadata only`'}`,
+              '',
+              '### Reviewer Guidance',
+              ...(guidance.length ? guidance : ['- Low-risk documentation/configuration change — standard human review applies.']),
+              '',
+              '> *Local-first invariant verified: zero outbound network requests, zero tracking, zero PII diagnostics.*',
+            ].join('\n');
+
+            await core.summary.addRaw(body).write();
+
+            // Post/update PR comment safely on same-repo PRs (fork PRs receive read-only token and view Job Summary above)
+            if (pr.head.repo && pr.head.repo.full_name === context.payload.repository.full_name) {
+              const comments = await github.rest.issues.listComments({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: pr.number,
+              });
+              const existing = comments.data.find((c) => c.body && c.body.includes(marker));
+              if (existing) {
+                await github.rest.issues.updateComment({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  comment_id: existing.id,
+                  body,
+                });
+              } else {
+                await github.rest.issues.createComment({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: pr.number,
+                  body,
+                });
+              }
+            }

@@ -1,0 +1,17 @@
+name: Feature or Pay Rule Request
+description: Suggest a new nursing pay rule pattern, theme tweak, or usability improvement
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What nursing pay scenario or feature would help?
+      description: Describe the shift or pay rule (use placeholder dollar amounts like $40/hr or +$3/hr).
+    validations:
+      required: true
+
+  - type: textarea
+    id: example
+    attributes:
+      label: Worked example (if pay calculation related)
+      placeholder: "Example: 12h shift Fri 19:00–Sat 07:00 at $40/hr with +$3/hr weekend diff should total ..."
