@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="35%" r="75%">
+      <stop offset="0%" stop-color="#FFF4F9" />
+      <stop offset="60%" stop-color="#F7DCEB" />
+      <stop offset="100%" stop-color="#E4F3EF" />
+    </radialGradient>
+    <linearGradient id="petalCenter" x1="64" y1="22" x2="64" y2="92" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F472B6" />
+      <stop offset="55%" stop-color="#C82D75" />
+      <stop offset="100%" stop-color="#8B164F" />
+    </linearGradient>
+    <linearGradient id="petalSide" x1="28" y1="38" x2="64" y2="94" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FBCFE8" />
+      <stop offset="55%" stop-color="#DB4B8F" />
+      <stop offset="100%" stop-color="#9D1B5A" />
+    </linearGradient>
+    <linearGradient id="leaf" x1="20" y1="90" x2="108" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#14B8A6" />
+      <stop offset="100%" stop-color="#0D6E64" />
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="30" fill="url(#bg)" />
+  <ellipse cx="64" cy="96" rx="44" ry="12" fill="url(#leaf)" opacity="0.88" />
+  <path d="M64 90 C38 86 22 70 18 52 C34 54 50 64 64 90 Z" fill="url(#petalSide)" opacity="0.85" />
+  <path d="M64 90 C90 86 106 70 110 52 C94 54 78 64 64 90 Z" fill="url(#petalSide)" opacity="0.85" />
+  <path d="M64 90 C42 78 32 56 36 34 C50 44 60 64 64 90 Z" fill="url(#petalSide)" />
+  <path d="M64 90 C86 78 96 56 92 34 C78 44 68 64 64 90 Z" fill="url(#petalSide)" />
+  <path d="M64 92 C48 72 48 42 64 20 C80 42 80 72 64 92 Z" fill="url(#petalCenter)" />
+  <circle cx="64" cy="74" r="7" fill="#FBBF24" />
+  <circle cx="55" cy="79" r="3" fill="#FDE68A" />
+  <circle cx="73" cy="79" r="3" fill="#FDE68A" />
+</svg>

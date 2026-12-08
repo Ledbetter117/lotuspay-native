@@ -1,0 +1,145 @@
+{
+  "$schema": "https://tr.designtokens.org/format/",
+  "meta": {
+    "name": "LotusPay Botanical Design Tokens",
+    "version": "1.0.0",
+    "standard": "W3C DTCG 2025.10",
+    "wcagTarget": "WCAG 2.2 AA (>= 4.5:1 normal text, >= 3.0:1 large text & UI)",
+    "excludedBaselines": ["Terminal Dark", "Enterprise Dashboard", "Clinical Utility", "Fitness Tracker", "Lotus Cars"]
+  },
+  "typography": {
+    "fontFamily": {
+      "sans": { "$value": "'Inter', system-ui, -apple-system, sans-serif", "$type": "fontFamily" },
+      "display": { "$value": "'Plus Jakarta Sans', 'Inter', system-ui, sans-serif", "$type": "fontFamily" },
+      "mono": { "$value": "'Inter', ui-monospace, monospace", "$type": "fontFamily" }
+    },
+    "scale": {
+      "hero": { "$value": "2.25rem", "$type": "dimension" },
+      "h1": { "$value": "1.5rem", "$type": "dimension" },
+      "h2": { "$value": "1.125rem", "$type": "dimension" },
+      "body": { "$value": "0.9375rem", "$type": "dimension" },
+      "caption": { "$value": "0.8125rem", "$type": "dimension" }
+    }
+  },
+  "spacing": {
+    "touchMin": { "$value": "44px", "$type": "dimension" },
+    "cardPad": { "$value": "18px", "$type": "dimension" },
+    "radiusCard": { "$value": "20px", "$type": "dimension" },
+    "radiusPill": { "$value": "9999px", "$type": "dimension" }
+  },
+  "motion": {
+    "fast": { "$value": "150ms", "$type": "duration" },
+    "normal": { "$value": "240ms", "$type": "duration" },
+    "reducedMotion": { "$value": "0ms", "$type": "duration" }
+  },
+  "themes": {
+    "lotus-dawn": {
+      "label": "Lotus Dawn",
+      "mode": "light",
+      "color": {
+        "canvas": { "$value": "#FDF7FA", "$type": "color" },
+        "surface": { "$value": "#FFFFFF", "$type": "color" },
+        "surfaceMuted": { "$value": "#F8EDF3", "$type": "color" },
+        "border": { "$value": "#E8D3DF", "$type": "color" },
+        "controlBorder": { "$value": "#9E778E", "$type": "color" },
+        "ink": { "$value": "#24111E", "$type": "color" },
+        "inkMuted": { "$value": "#5E4355", "$type": "color" },
+        "primary": { "$value": "#B32266", "$type": "color" },
+        "primaryHover": { "$value": "#961A54", "$type": "color" },
+        "onPrimary": { "$value": "#FFFFFF", "$type": "color" },
+        "secondary": { "$value": "#0F766E", "$type": "color" },
+        "onSecondary": { "$value": "#FFFFFF", "$type": "color" },
+        "gold": { "$value": "#9A5B06", "$type": "color" },
+        "warningBg": { "$value": "#FEF6E4", "$type": "color" },
+        "warningInk": { "$value": "#7C4204", "$type": "color" },
+        "danger": { "$value": "#B91C1C", "$type": "color" },
+        "success": { "$value": "#0F766E", "$type": "color" },
+        "heroCtaInk": { "$value": "#8B164F", "$type": "color" },
+        "tabActiveBg": { "$value": "#FFFFFF", "$type": "color" }
+      }
+    },
+    "lavender-lotus": {
+      "label": "Lavender Lotus",
+      "mode": "light",
+      "color": {
+        "canvas": { "$value": "#F8F5FD", "$type": "color" },
+        "surface": { "$value": "#FFFFFF", "$type": "color" },
+        "surfaceMuted": { "$value": "#EFE8FA", "$type": "color" },
+        "border": { "$value": "#DACBF0", "$type": "color" },
+        "controlBorder": { "$value": "#8E79AD", "$type": "color" },
+        "ink": { "$value": "#211333", "$type": "color" },
+        "inkMuted": { "$value": "#523E6B", "$type": "color" },
+        "primary": { "$value": "#6D28D9", "$type": "color" },
+        "primaryHover": { "$value": "#5B21B6", "$type": "color" },
+        "onPrimary": { "$value": "#FFFFFF", "$type": "color" },
+        "secondary": { "$value": "#0D6E64", "$type": "color" },
+        "onSecondary": { "$value": "#FFFFFF", "$type": "color" },
+        "gold": { "$value": "#9A5B06", "$type": "color" },
+        "warningBg": { "$value": "#FEF6E4", "$type": "color" },
+        "warningInk": { "$value": "#7C4204", "$type": "color" },
+        "danger": { "$value": "#B91C1C", "$type": "color" },
+        "success": { "$value": "#0D6E64", "$type": "color" },
+        "heroCtaInk": { "$value": "#4C1D95", "$type": "color" },
+        "tabActiveBg": { "$value": "#FFFFFF", "$type": "color" }
+      }
+    },
+    "jade-pond": {
+      "label": "Jade Pond",
+      "mode": "light",
+      "color": {
+        "canvas": { "$value": "#F2FAF8", "$type": "color" },
+        "surface": { "$value": "#FFFFFF", "$type": "color" },
+        "surfaceMuted": { "$value": "#E4F3EF", "$type": "color" },
+        "border": { "$value": "#C4E2DA", "$type": "color" },
+        "controlBorder": { "$value": "#628D84", "$type": "color" },
+        "ink": { "$value": "#102825", "$type": "color" },
+        "inkMuted": { "$value": "#3D5C57", "$type": "color" },
+        "primary": { "$value": "#0D6E64", "$type": "color" },
+        "primaryHover": { "$value": "#09574F", "$type": "color" },
+        "onPrimary": { "$value": "#FFFFFF", "$type": "color" },
+        "secondary": { "$value": "#B32266", "$type": "color" },
+        "onSecondary": { "$value": "#FFFFFF", "$type": "color" },
+        "gold": { "$value": "#9A5B06", "$type": "color" },
+        "warningBg": { "$value": "#FEF6E4", "$type": "color" },
+        "warningInk": { "$value": "#7C4204", "$type": "color" },
+        "danger": { "$value": "#B91C1C", "$type": "color" },
+        "success": { "$value": "#0D6E64", "$type": "color" },
+        "heroCtaInk": { "$value": "#09574F", "$type": "color" },
+        "tabActiveBg": { "$value": "#FFFFFF", "$type": "color" }
+      }
+    },
+    "moonlit-lotus": {
+      "label": "Moonlit Lotus (Night Shift)",
+      "mode": "dark",
+      "color": {
+        "canvas": { "$value": "#140D1B", "$type": "color" },
+        "surface": { "$value": "#20152B", "$type": "color" },
+        "surfaceMuted": { "$value": "#2C1E3B", "$type": "color" },
+        "border": { "$value": "#453159", "$type": "color" },
+        "controlBorder": { "$value": "#9277AD", "$type": "color" },
+        "ink": { "$value": "#FAF2F7", "$type": "color" },
+        "inkMuted": { "$value": "#C8B3CA", "$type": "color" },
+        "primary": { "$value": "#F472B6", "$type": "color" },
+        "primaryHover": { "$value": "#F9A8D4", "$type": "color" },
+        "onPrimary": { "$value": "#200A16", "$type": "color" },
+        "secondary": { "$value": "#34D399", "$type": "color" },
+        "onSecondary": { "$value": "#06231A", "$type": "color" },
+        "gold": { "$value": "#FBBF24", "$type": "color" },
+        "warningBg": { "$value": "#382510", "$type": "color" },
+        "warningInk": { "$value": "#FDE68A", "$type": "color" },
+        "danger": { "$value": "#FCA5A5", "$type": "color" },
+        "success": { "$value": "#34D399", "$type": "color" },
+        "heroCtaInk": { "$value": "#311240", "$type": "color" },
+        "tabActiveBg": { "$value": "#3A264F", "$type": "color" }
+      }
+    }
+  },
+  "jobSwatches": [
+    { "id": "petal-rose", "label": "Sacred Rose", "hex": "#C82D75" },
+    { "id": "pond-jade", "label": "Pond Jade", "hex": "#0F766E" },
+    { "id": "lotus-orchid", "label": "Orchid Violet", "hex": "#7C3AED" },
+    { "id": "stamen-amber", "label": "Golden Stamen", "hex": "#C26D0A" },
+    { "id": "lagoon-teal", "label": "Lagoon Blue", "hex": "#0369A1" },
+    { "id": "blossom-coral", "label": "Blossom Coral", "hex": "#D9485F" }
+  ]
+}

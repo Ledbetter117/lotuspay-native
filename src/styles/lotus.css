@@ -1,0 +1,286 @@
+@import "tailwindcss";
+@import "@fontsource/inter/latin-400.css";
+@import "@fontsource/inter/latin-500.css";
+@import "@fontsource/inter/latin-600.css";
+@import "@fontsource/inter/latin-700.css";
+@import "@fontsource/plus-jakarta-sans/latin-600.css";
+@import "@fontsource/plus-jakarta-sans/latin-700.css";
+@import "@fontsource/plus-jakarta-sans/latin-800.css";
+
+/* ============================================================================
+ * LotusPay Botanical Design System — W3C DTCG Tokens (tokens/lotus.tokens.json)
+ * 100% WCAG 2.2 AA verified (>= 4.5:1 text, >= 3.0:1 control borders, >= 7:1 hero CTA)
+ * ============================================================================ */
+
+:root,
+[data-theme="lotus-dawn"] {
+  color-scheme: light;
+  --lotus-canvas: #FDF7FA;
+  --lotus-surface: #FFFFFF;
+  --lotus-surface-muted: #F8EDF3;
+  --lotus-border: #E8D3DF;
+  --lotus-control-border: #9E778E;
+  --lotus-ink: #24111E;
+  --lotus-ink-muted: #5E4355;
+  --lotus-primary: #B32266;
+  --lotus-primary-hover: #961A54;
+  --lotus-on-primary: #FFFFFF;
+  --lotus-secondary: #0F766E;
+  --lotus-on-secondary: #FFFFFF;
+  --lotus-gold: #9A5B06;
+  --lotus-warning-bg: #FEF6E4;
+  --lotus-warning-ink: #7C4204;
+  --lotus-warning-border: #F2C97D;
+  --lotus-danger: #B91C1C;
+  --lotus-danger-bg: #FEF2F2;
+  --lotus-success: #0F766E;
+  --lotus-success-bg: #ECFDF5;
+  --lotus-hero-grad: linear-gradient(135deg, #A31B5B 0%, #7F154D 52%, #115E59 100%);
+  --lotus-hero-ink: #FFFFFF;
+  --lotus-hero-sub: #FCE7F3;
+  --lotus-hero-cta-ink: #8B164F;
+  --lotus-tab-active-bg: #FFFFFF;
+  --lotus-btn-sec-hover: #EFE0E9;
+  --lotus-page-glow: radial-gradient(circle at 12% 0%, rgba(244, 114, 182, 0.16) 0%, transparent 46%),
+    radial-gradient(circle at 88% 8%, rgba(20, 184, 166, 0.12) 0%, transparent 42%);
+  --lotus-shadow: 0 8px 28px -12px rgba(139, 22, 79, 0.14), 0 2px 6px -2px rgba(36, 17, 30, 0.06);
+  --lotus-shadow-lg: 0 18px 42px -16px rgba(139, 22, 79, 0.24), 0 4px 12px -4px rgba(15, 118, 110, 0.12);
+}
+
+[data-theme="lavender-lotus"] {
+  color-scheme: light;
+  --lotus-canvas: #F8F5FD;
+  --lotus-surface: #FFFFFF;
+  --lotus-surface-muted: #EFE8FA;
+  --lotus-border: #DACBF0;
+  --lotus-control-border: #8E79AD;
+  --lotus-ink: #211333;
+  --lotus-ink-muted: #523E6B;
+  --lotus-primary: #6D28D9;
+  --lotus-primary-hover: #5B21B6;
+  --lotus-on-primary: #FFFFFF;
+  --lotus-secondary: #0D6E64;
+  --lotus-on-secondary: #FFFFFF;
+  --lotus-gold: #9A5B06;
+  --lotus-warning-bg: #FEF6E4;
+  --lotus-warning-ink: #7C4204;
+  --lotus-warning-border: #F2C97D;
+  --lotus-danger: #B91C1C;
+  --lotus-danger-bg: #FEF2F2;
+  --lotus-success: #0D6E64;
+  --lotus-success-bg: #ECFDF5;
+  --lotus-hero-grad: linear-gradient(135deg, #6D28D9 0%, #5B21B6 54%, #86198F 100%);
+  --lotus-hero-ink: #FFFFFF;
+  --lotus-hero-sub: #EDE9FE;
+  --lotus-hero-cta-ink: #4C1D95;
+  --lotus-tab-active-bg: #FFFFFF;
+  --lotus-btn-sec-hover: #E3D7F7;
+  --lotus-page-glow: radial-gradient(circle at 12% 0%, rgba(167, 139, 250, 0.22) 0%, transparent 48%),
+    radial-gradient(circle at 88% 8%, rgba(232, 121, 249, 0.14) 0%, transparent 44%);
+  --lotus-shadow: 0 8px 28px -12px rgba(109, 40, 217, 0.15), 0 2px 6px -2px rgba(33, 19, 51, 0.06);
+  --lotus-shadow-lg: 0 18px 42px -16px rgba(109, 40, 217, 0.26), 0 4px 12px -4px rgba(134, 25, 143, 0.14);
+}
+
+[data-theme="jade-pond"] {
+  color-scheme: light;
+  --lotus-canvas: #F2FAF8;
+  --lotus-surface: #FFFFFF;
+  --lotus-surface-muted: #E4F3EF;
+  --lotus-border: #C4E2DA;
+  --lotus-control-border: #628D84;
+  --lotus-ink: #102825;
+  --lotus-ink-muted: #3D5C57;
+  --lotus-primary: #0D6E64;
+  --lotus-primary-hover: #09574F;
+  --lotus-on-primary: #FFFFFF;
+  --lotus-secondary: #B32266;
+  --lotus-on-secondary: #FFFFFF;
+  --lotus-gold: #9A5B06;
+  --lotus-warning-bg: #FEF6E4;
+  --lotus-warning-ink: #7C4204;
+  --lotus-warning-border: #F2C97D;
+  --lotus-danger: #B91C1C;
+  --lotus-danger-bg: #FEF2F2;
+  --lotus-success: #0D6E64;
+  --lotus-success-bg: #E6F7F4;
+  --lotus-hero-grad: linear-gradient(135deg, #0D6E64 0%, #0F5257 54%, #9A1C5B 100%);
+  --lotus-hero-ink: #FFFFFF;
+  --lotus-hero-sub: #CCFBF1;
+  --lotus-hero-cta-ink: #09574F;
+  --lotus-tab-active-bg: #FFFFFF;
+  --lotus-btn-sec-hover: #D4EAE4;
+  --lotus-page-glow: radial-gradient(circle at 12% 0%, rgba(20, 184, 166, 0.16) 0%, transparent 46%),
+    radial-gradient(circle at 88% 8%, rgba(244, 114, 182, 0.13) 0%, transparent 42%);
+  --lotus-shadow: 0 8px 28px -12px rgba(13, 110, 100, 0.14), 0 2px 6px -2px rgba(16, 40, 37, 0.06);
+  --lotus-shadow-lg: 0 18px 42px -16px rgba(13, 110, 100, 0.24), 0 4px 12px -4px rgba(179, 34, 102, 0.12);
+}
+
+[data-theme="moonlit-lotus"] {
+  color-scheme: dark;
+  --lotus-canvas: #140D1B;
+  --lotus-surface: #20152B;
+  --lotus-surface-muted: #2C1E3B;
+  --lotus-border: #453159;
+  --lotus-control-border: #9277AD;
+  --lotus-ink: #FAF2F7;
+  --lotus-ink-muted: #C8B3CA;
+  --lotus-primary: #F472B6;
+  --lotus-primary-hover: #F9A8D4;
+  --lotus-on-primary: #200A16;
+  --lotus-secondary: #34D399;
+  --lotus-on-secondary: #06231A;
+  --lotus-gold: #FBBF24;
+  --lotus-warning-bg: #382510;
+  --lotus-warning-ink: #FDE68A;
+  --lotus-warning-border: #854D0E;
+  --lotus-danger: #FCA5A5;
+  --lotus-danger-bg: #3B1419;
+  --lotus-success: #34D399;
+  --lotus-success-bg: #0D2E27;
+  --lotus-hero-grad: linear-gradient(135deg, #4A154B 0%, #311240 56%, #133B3A 100%);
+  --lotus-hero-ink: #FFF5FA;
+  --lotus-hero-sub: #FBCFE8;
+  --lotus-hero-cta-ink: #311240;
+  --lotus-tab-active-bg: #3A264F;
+  --lotus-btn-sec-hover: #3B2850;
+  --lotus-page-glow: radial-gradient(circle at 12% 0%, rgba(244, 114, 182, 0.16) 0%, transparent 45%),
+    radial-gradient(circle at 88% 8%, rgba(52, 211, 153, 0.11) 0%, transparent 40%);
+  --lotus-shadow: 0 10px 28px -10px rgba(0, 0, 0, 0.55);
+  --lotus-shadow-lg: 0 18px 46px -14px rgba(0, 0, 0, 0.65);
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background-color: var(--lotus-canvas);
+  color: var(--lotus-ink);
+  accent-color: var(--lotus-primary);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Fixed backdrop layer avoids iOS Safari/WKWebView background-attachment: fixed jank */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background-image: var(--lotus-page-glow);
+}
+
+/* Wrap custom component classes in @layer components so Tailwind v4 utility classes always win (S3-Y2) */
+@layer components {
+  .font-display {
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .lotus-card {
+    background-color: var(--lotus-surface);
+    border: 1px solid var(--lotus-border);
+    border-radius: 20px;
+    box-shadow: var(--lotus-shadow);
+  }
+
+  .lotus-card-muted {
+    background-color: var(--lotus-surface-muted);
+    border: 1px solid var(--lotus-border);
+    border-radius: 16px;
+  }
+
+  .lotus-hero {
+    background: var(--lotus-hero-grad);
+    color: var(--lotus-hero-ink);
+    border-radius: 24px;
+    box-shadow: var(--lotus-shadow-lg);
+  }
+
+  .lotus-hero-pill {
+    background-color: rgba(0, 0, 0, 0.28);
+    color: var(--lotus-hero-ink);
+  }
+
+  .lotus-btn-primary {
+    background-color: var(--lotus-primary);
+    color: var(--lotus-on-primary);
+    min-height: 44px;
+    border-radius: 14px;
+    font-weight: 600;
+    transition: background-color 150ms ease, transform 120ms ease;
+  }
+
+  .lotus-btn-primary:hover {
+    background-color: var(--lotus-primary-hover);
+  }
+
+  .lotus-btn-primary:active {
+    transform: scale(0.99);
+  }
+
+  .lotus-btn-secondary {
+    background-color: var(--lotus-surface-muted);
+    color: var(--lotus-ink);
+    border: 1px solid var(--lotus-control-border);
+    min-height: 44px;
+    border-radius: 14px;
+    font-weight: 600;
+    transition: background-color 150ms ease;
+  }
+
+  .lotus-btn-secondary:hover {
+    background-color: var(--lotus-btn-sec-hover);
+  }
+
+  /* 16px (1rem) prevents iOS Safari auto-zoom on tap; >=3.0:1 control border passes WCAG 2.2 SC 1.4.11 */
+  .lotus-input {
+    background-color: var(--lotus-surface);
+    color: var(--lotus-ink);
+    border: 1.5px solid var(--lotus-control-border);
+    border-radius: 12px;
+    min-height: 44px;
+    padding: 0 12px;
+    font-size: 1rem;
+    width: 100%;
+  }
+
+  .lotus-input:focus {
+    outline: 2px solid var(--lotus-primary);
+    outline-offset: 1px;
+    border-color: var(--lotus-primary);
+  }
+
+  .lotus-input[aria-invalid="true"] {
+    border-color: var(--lotus-danger);
+  }
+
+  .touch-target {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+button:focus-visible,
+a:focus-visible,
+select:focus-visible,
+input:focus-visible {
+  outline: 2.5px solid var(--lotus-primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "id": "./",
+  "name": "LotusPay — Nurse Pay Planner",
+  "short_name": "LotusPay",
+  "description": "Local-first mobile pay planner for multi-employer registered nurses.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FDF7FA",
+  "theme_color": "#B32266",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "lotus-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
