@@ -1,0 +1,912 @@
+{
+  "schemaVersion": 1,
+  "exportedAt": "2026-12-04T06:25:00.000Z",
+  "theme": "lavender-lotus",
+  "defaultState": "IA",
+  "isDemoData": false,
+  "jobs": [
+    {
+      "id": "hosp-rural",
+      "name": "Prairie View Rural ED",
+      "employer": "Prairie View Critical Access Hospital",
+      "employerGroupId": "emp-prairie-rural",
+      "facility": "Rural ED (10-bed CAH)",
+      "role": "ED RN · Rural",
+      "employmentType": "Part-Time",
+      "colorSwatchId": "pond-jade",
+      "colorHex": "#0F766E",
+      "state": "IA",
+      "rateHistory": [
+        {
+          "effectiveDate": "2026-01-01",
+          "baseRate": "34.50",
+          "note": "Rural IA base rate"
+        },
+        {
+          "effectiveDate": "2026-08-01",
+          "baseRate": "36.25",
+          "note": "August rural retention step"
+        }
+      ],
+      "payPeriodCadence": "biweekly",
+      "payPeriodAnchorDate": "2026-07-06",
+      "paydayOffsetDays": 5,
+      "workweekStartDay": 1,
+      "overtimePolicy": "healthcare_8_80",
+      "breakWindowPolicy": "midpoint",
+      "payRules": [
+        {
+          "id": "r-rural-eve",
+          "name": "Evening differential",
+          "kind": "time_window",
+          "ratePerHour": "2.25",
+          "windowStartMin": 900,
+          "windowEndMin": 1380,
+          "windowMode": "exact_overlap",
+          "stacking": "stack",
+          "includeInRegularRate": true,
+          "sourceNote": "Rural CAH 15:00–23:00"
+        },
+        {
+          "id": "r-rural-night",
+          "name": "Night differential",
+          "kind": "time_window",
+          "ratePerHour": "3.75",
+          "windowStartMin": 1380,
+          "windowEndMin": 420,
+          "windowMode": "exact_overlap",
+          "stacking": "stack",
+          "includeInRegularRate": true,
+          "sourceNote": "Rural CAH 23:00–07:00"
+        },
+        {
+          "id": "r-rural-wknd",
+          "name": "Weekend differential",
+          "kind": "time_window",
+          "ratePerHour": "2.00",
+          "daysOfWeek": [
+            0,
+            6
+          ],
+          "windowStartMin": 0,
+          "windowEndMin": 1440,
+          "windowMode": "exact_overlap",
+          "stacking": "stack",
+          "includeInRegularRate": true,
+          "sourceNote": "Sat & Sun"
+        },
+        {
+          "id": "r-rural-charge",
+          "name": "Charge RN",
+          "kind": "tag_hourly",
+          "tagKey": "charge",
+          "ratePerHour": "1.75",
+          "stacking": "stack",
+          "includeInRegularRate": true
+        },
+        {
+          "id": "r-rural-flip",
+          "name": "Flip incentive (+$15/hr)",
+          "kind": "tag_hourly",
+          "tagKey": "flip",
+          "ratePerHour": "15.00",
+          "stacking": "stack",
+          "includeInRegularRate": true
+        },
+        {
+          "id": "r-rural-hol",
+          "name": "Holiday (1.5× base)",
+          "kind": "holiday_date",
+          "holidayDates": [
+            "2026-07-04"
+          ],
+          "multiplier": "1.5",
+          "stacking": "stack",
+          "includeInRegularRate": true
+        }
+      ]
+    },
+    {
+      "id": "hosp-city",
+      "name": "Metro Valley ED",
+      "employer": "Central Iowa Medical Center",
+      "employerGroupId": "emp-metro-city",
+      "facility": "Level-1 Trauma ED",
+      "role": "Trauma ED RN · City",
+      "employmentType": "Full-Time",
+      "colorSwatchId": "petal-rose",
+      "colorHex": "#C82D75",
+      "state": "IA",
+      "rateHistory": [
+        {
+          "effectiveDate": "2026-01-01",
+          "baseRate": "44.75",
+          "note": "Metro city ED rate"
+        }
+      ],
+      "payPeriodCadence": "weekly",
+      "payPeriodAnchorDate": "2026-07-05",
+      "paydayOffsetDays": 5,
+      "workweekStartDay": 0,
+      "overtimePolicy": "flsa_40",
+      "breakWindowPolicy": "non_window_first",
+      "payRules": [
+        {
+          "id": "r-city-night",
+          "name": "Night differential (majority)",
+          "kind": "time_window",
+          "ratePerHour": "5.25",
+          "windowStartMin": 1140,
+          "windowEndMin": 420,
+          "windowMode": "majority_shift",
+          "stacking": "stack",
+          "includeInRegularRate": true,
+          "sourceNote": ">=50% in 19:00–07:00 pays full shift"
+        },
+        {
+          "id": "r-city-wknd",
+          "name": "Weekend differential",
+          "kind": "time_window",
+          "ratePerHour": "3.50",
+          "daysOfWeek": [
+            0,
+            6
+          ],
+          "windowStartMin": 0,
+          "windowEndMin": 1440,
+          "windowMode": "exact_overlap",
+          "stacking": "stack",
+          "includeInRegularRate": true
+        },
+        {
+          "id": "r-city-charge",
+          "name": "Charge RN",
+          "kind": "tag_hourly",
+          "tagKey": "charge",
+          "ratePerHour": "2.50",
+          "stacking": "stack",
+          "includeInRegularRate": true
+        },
+        {
+          "id": "r-city-flip",
+          "name": "Flip incentive (1.5× base)",
+          "kind": "tag_multiplier",
+          "tagKey": "flip",
+          "multiplier": "1.5",
+          "stacking": "stack",
+          "includeInRegularRate": true
+        },
+        {
+          "id": "r-city-hol",
+          "name": "Holiday (1.5× base)",
+          "kind": "holiday_date",
+          "holidayDates": [
+            "2026-07-04"
+          ],
+          "multiplier": "1.5",
+          "stacking": "stack",
+          "includeInRegularRate": true
+        }
+      ]
+    },
+    {
+      "id": "hosp-travel",
+      "name": "Pacific Crest Travel ED",
+      "employer": "Apex Travel Nurse Staffing",
+      "employerGroupId": "emp-travel-apex",
+      "facility": "Travel ED Contract",
+      "role": "Travel ED RN",
+      "employmentType": "Travel Contract",
+      "colorSwatchId": "lotus-orchid",
+      "colorHex": "#7C3AED",
+      "state": "CA",
+      "rateHistory": [
+        {
+          "effectiveDate": "2026-01-01",
+          "baseRate": "78.50",
+          "note": "Travel ED blended hourly"
+        }
+      ],
+      "payPeriodCadence": "semimonthly",
+      "payPeriodAnchorDate": "2026-07-01",
+      "paydayOffsetDays": 4,
+      "workweekStartDay": 1,
+      "overtimePolicy": "california_daily",
+      "breakWindowPolicy": "proportional",
+      "payRules": [
+        {
+          "id": "r-trav-night",
+          "name": "Night differential",
+          "kind": "time_window",
+          "ratePerHour": "6.00",
+          "windowStartMin": 1140,
+          "windowEndMin": 420,
+          "windowMode": "exact_overlap",
+          "stacking": "replace_lower_in_group",
+          "exclusionGroup": "night_or_flip",
+          "includeInRegularRate": true
+        },
+        {
+          "id": "r-trav-flip",
+          "name": "Crisis Flip (+$22/hr)",
+          "kind": "tag_hourly",
+          "tagKey": "flip",
+          "ratePerHour": "22.00",
+          "stacking": "replace_lower_in_group",
+          "exclusionGroup": "night_or_flip",
+          "includeInRegularRate": true
+        },
+        {
+          "id": "r-trav-charge",
+          "name": "Charge RN",
+          "kind": "tag_hourly",
+          "tagKey": "charge",
+          "ratePerHour": "3.00",
+          "stacking": "stack",
+          "includeInRegularRate": true
+        },
+        {
+          "id": "r-trav-callback",
+          "name": "Call-back flat bonus",
+          "kind": "flat_shift",
+          "tagKey": "callback",
+          "flatAmount": "150.00",
+          "stacking": "stack",
+          "includeInRegularRate": true
+        },
+        {
+          "id": "r-trav-hol",
+          "name": "Holiday (1.5× base)",
+          "kind": "holiday_date",
+          "holidayDates": [
+            "2026-07-04"
+          ],
+          "multiplier": "1.5",
+          "stacking": "stack",
+          "includeInRegularRate": true
+        }
+      ]
+    }
+  ],
+  "shifts": [
+    {
+      "id": "ed-1-m1a",
+      "jobId": "hosp-city",
+      "date": "2026-07-01",
+      "startTime": "07:00",
+      "endTime": "19:00",
+      "unpaidBreakMinutes": 30,
+      "tags": [],
+      "status": "worked",
+      "notes": "[sample_01_clean.gold.json EMP-1007 (synthetic)] AM"
+    },
+    {
+      "id": "ed-2-m1a",
+      "jobId": "hosp-rural",
+      "date": "2026-07-02",
+      "startTime": "15:00",
+      "endTime": "23:30",
+      "unpaidBreakMinutes": 30,
+      "tags": [
+        {
+          "tagKey": "charge",
+          "label": "Charge"
+        }
+      ],
+      "status": "worked",
+      "notes": "[sample_01_clean.gold.json EMP-1007 (synthetic)] PM · charge only"
+    },
+    {
+      "id": "ed-3-m1a",
+      "jobId": "hosp-city",
+      "date": "2026-07-03",
+      "startTime": "07:00",
+      "endTime": "19:00",
+      "unpaidBreakMinutes": 30,
+      "tags": [
+        {
+          "tagKey": "flip",
+          "label": "Flip"
+        }
+      ],
+      "status": "worked",
+      "notes": "[sample_01_clean.gold.json EMP-1007 (synthetic)] AVAILABLE"
+    },
+    {
+      "id": "ed-4-m1a",
+      "jobId": "hosp-rural",
+      "date": "2026-07-05",
+      "startTime": "07:00",
+      "endTime": "19:00",
+      "unpaidBreakMinutes": 30,
+      "tags": [
+        {
+          "tagKey": "flip",
+          "label": "Flip"
+        }
+      ],
+      "status": "worked",
+      "notes": "[sample_01_clean.gold.json EMP-1007 (synthetic)] AVAILABLE"
+    },
+    {
+      "id": "ed-5-m1a",
+      "jobId": "hosp-city",
+      "date": "2026-07-06",
+      "startTime": "07:00",
+      "endTime": "19:00",
+      "unpaidBreakMinutes": 30,
+      "tags": [
+        {
+          "tagKey": "flip",
+          "label": "Flip"
+        }
+      ],
+      "status": "worked",
+      "notes": "[sample_01_clean.gold.json EMP-1007 (synthetic)] AVAILABLE"
+    },
+    {
+      "id": "ed-6-m1a",
+      "jobId": "hosp-travel",
+      "date": "2026-07-09",
+      "startTime": "11:00",
+      "endTime": "23:00",
+      "unpaidBreakMinutes": 30,
+      "tags": [
+        {
+          "tagKey": "charge",
+          "label": "Charge"
+        }
+      ],
+      "status": "worked",
+      "notes": "[sample_01_clean.gold.json EMP-1007 (synthetic)] PM · charge only"
+    },
+    {
+      "id": "ed-7-m1a",
+      "jobId": "hosp-city",
+      "date": "2026-07-10",
+      "startTime": "07:00",
+      "endTime": "19:00",
+      "unpaidBreakMinutes": 30,
+      "tags": [],
+      "status": "worked",
+      "notes": "[sample_01_clean.gold.json EMP-1007 (synthetic)] AM"
+    },
+    {
+      "id": "ed-8-m1a",
+      "jobId": "hosp-rural",
+      "date": "2026-07-11",
+      "startTime": "07:00",
+      "endTime": "19:00",
+      "unpaidBreakMinutes": 30,
+      "tags": [
+        {
+          "tagKey": "flip",
+          "label": "Flip"
+        }
+      ],
+      "status": "worked",
+      "notes": "[sample_01_clean.gold.json EMP-1007 (synthetic)] AVAILABLE"
+    },
+    {
+      "id": "ed-9-m1a",
+      "jobId": "hosp-travel",
+      "date": "2026-07-12",
+      "startTime": "15:00",
+      "endTime": "23:30",
+      "unpaidBreakMinutes": 30,
+      "tags": [],
+      "status": "worked",
+      "notes": "[sample_01_clean.gold.json EMP-1007 (synthetic)] PM"
+    },
+    {
+      "id": "ed-10-m1a",
+      "jobId": "hosp-travel",
+      "date": "2026-07-15",
+      "startTime": "15:00",
+      "endTime": "23:30",
+      "unpaidBreakMinutes": 30,
+      "tags": [],
+      "status": "worked",
+      "notes": "[sample_01_clean.gold.json EMP-1007 (synthetic)] PM"
+    },
+    {
+      "id": "ed-11-m1a",
+      "jobId": "hosp-travel",
+      "date": "2026-07-16",
+      "startTime": "07:00",
+      "endTime": "19:00",
+      "unpaidBreakMinutes": 0,
+      "tags": [],
+      "status": "worked",
+      "notes": "[sample_01_clean.gold.json EMP-1007 (synthetic)] AM"
+    },
+    {
+      "id": "ed-12-m1a",
+      "jobId": "hosp-rural",
+      "date": "2026-07-17",
+      "startTime": "19:00",
+      "endTime": "07:00",
+      "unpaidBreakMinutes": 30,
+      "tags": [
+        {
+          "tagKey": "flip",
+          "label": "Flip"
+        }
+      ],
+      "status": "worked",
+      "notes": "[sample_01_clean.gold.json EMP-1007 (synthetic)] AVAILABLE · post-nights off"
+    },
+    {
+      "id": "ed-13-m1a",
+      "jobId": "hosp-rural",
+      "date": "2026-07-18",
+      "startTime": "19:00",
+      "endTime": "07:00",
+      "unpaidBreakMinutes": 0,
+      "tags": [],
+      "status": "worked",
+      "notes": "[sample_01_clean.gold.json EMP-1007 (synthetic)] NIGHT"
+    },
+    {
+      "id": "ed-14-m1a",
+      "jobId": "hosp-rural",
+      "date": "2026-07-22",
+      "startTime": "19:00",
+      "endTime": "07:00",
+      "unpaidBreakMinutes": 30,
+      "tags": [],
+      "status": "worked",
+      "notes": "[sample_01_clean.gold.json EMP-1007 (synthetic)] NIGHT · back from PTO"
+    },
+    {
+      "id": "ed-15-m1a",
+      "jobId": "hosp-city",
+      "date": "2026-07-23",
+      "startTime": "11:00",
+      "endTime": "23:00",
+      "unpaidBreakMinutes": 30,
+      "tags": [],
+      "status": "worked",
+      "notes": "[sample_01_clean.gold.json EMP-1007 (synthetic)] PM"
+    },
+    {
+      "id": "ed-16-m1a",
+      "jobId": "hosp-rural",
+      "date": "2026-07-24",
+      "startTime": "19:00",
+      "endTime": "07:30",
+      "unpaidBreakMinutes": 30,
+      "tags": [],
+      "status": "worked",
+      "notes": "[sample_01_clean.gold.json EMP-1007 (synthetic)] NIGHT"
+    },
+    {
+      "id": "ed-17-m1a",
+      "jobId": "hosp-travel",
+      "date": "2026-07-26",
+      "startTime": "19:00",
+      "endTime": "07:00",
+      "unpaidBreakMinutes": 30,
+      "tags": [],
+      "status": "cancelled",
+      "notes": "[sample_01_clean.gold.json EMP-1007 (synthetic)] NIGHT"
+    },
+    {
+      "id": "ed-18-m1a",
+      "jobId": "hosp-travel",
+      "date": "2026-07-28",
+      "startTime": "19:00",
+      "endTime": "07:00",
+      "unpaidBreakMinutes": 30,
+      "tags": [
+        {
+          "tagKey": "flip",
+          "label": "Flip"
+        }
+      ],
+      "status": "worked",
+      "notes": "[sample_01_clean.gold.json EMP-1007 (synthetic)] AVAILABLE"
+    },
+    {
+      "id": "ed-19-m1a",
+      "jobId": "hosp-rural",
+      "date": "2026-07-29",
+      "startTime": "19:00",
+      "endTime": "07:30",
+      "unpaidBreakMinutes": 30,
+      "tags": [],
+      "status": "worked",
+      "notes": "[sample_01_clean.gold.json EMP-1007 (synthetic)] NIGHT"
+    },
+    {
+      "id": "ed-20-m1a",
+      "jobId": "hosp-travel",
+      "date": "2026-07-31",
+      "startTime": "19:00",
+      "endTime": "07:00",
+      "unpaidBreakMinutes": 30,
+      "tags": [],
+      "status": "worked",
+      "notes": "[sample_01_clean.gold.json EMP-1007 (synthetic)] NIGHT"
+    },
+    {
+      "id": "ed-21-m1b",
+      "jobId": "hosp-rural",
+      "date": "2026-07-07",
+      "startTime": "19:00",
+      "endTime": "07:00",
+      "unpaidBreakMinutes": 30,
+      "tags": [
+        {
+          "tagKey": "flip",
+          "label": "Flip"
+        }
+      ],
+      "status": "worked",
+      "notes": "[sample_05_clean.gold.json EMP-1011 (synthetic)] AVAILABLE"
+    },
+    {
+      "id": "ed-22-m1b",
+      "jobId": "hosp-rural",
+      "date": "2026-07-08",
+      "startTime": "19:00",
+      "endTime": "07:00",
+      "unpaidBreakMinutes": 30,
+      "tags": [
+        {
+          "tagKey": "float",
+          "label": "Float"
+        }
+      ],
+      "status": "worked",
+      "notes": "[sample_05_clean.gold.json EMP-1011 (synthetic)] NIGHT · float OK"
+    },
+    {
+      "id": "ed-23-m1b",
+      "jobId": "hosp-travel",
+      "date": "2026-07-20",
+      "startTime": "07:00",
+      "endTime": "19:00",
+      "unpaidBreakMinutes": 30,
+      "tags": [],
+      "status": "worked",
+      "notes": "[sample_05_clean.gold.json EMP-1011 (synthetic)] AM"
+    },
+    {
+      "id": "ed-24-m1b",
+      "jobId": "hosp-rural",
+      "date": "2026-07-28",
+      "startTime": "19:00",
+      "endTime": "07:00",
+      "unpaidBreakMinutes": 30,
+      "tags": [],
+      "status": "worked",
+      "notes": "[sample_05_clean.gold.json EMP-1011 (synthetic)] NIGHT"
+    },
+    {
+      "id": "ed-25-m2a",
+      "jobId": "hosp-travel",
+      "date": "2026-08-01",
+      "startTime": "15:00",
+      "endTime": "23:30",
+      "unpaidBreakMinutes": 30,
+      "tags": [],
+      "status": "worked",
+      "notes": "[sample_13_clean.gold.json EMP-1019 (synthetic)] PM"
+    },
+    {
+      "id": "ed-26-m2a",
+      "jobId": "hosp-rural",
+      "date": "2026-08-02",
+      "startTime": "15:00",
+      "endTime": "23:30",
+      "unpaidBreakMinutes": 30,
+      "tags": [],
+      "status": "cancelled",
+      "notes": "[sample_13_clean.gold.json EMP-1019 (synthetic)] PM"
+    },
+    {
+      "id": "ed-27-m2a",
+      "jobId": "hosp-city",
+      "date": "2026-08-03",
+      "startTime": "07:00",
+      "endTime": "19:00",
+      "unpaidBreakMinutes": 30,
+      "tags": [],
+      "status": "worked",
+      "notes": "[sample_13_clean.gold.json EMP-1019 (synthetic)] AM"
+    },
+    {
+      "id": "ed-28-m2a",
+      "jobId": "hosp-rural",
+      "date": "2026-08-04",
+      "startTime": "11:00",
+      "endTime": "23:00",
+      "unpaidBreakMinutes": 30,
+      "tags": [],
+      "status": "worked",
+      "notes": "[sample_13_clean.gold.json EMP-1019 (synthetic)] PM"
+    },
+    {
+      "id": "ed-29-m2a",
+      "jobId": "hosp-travel",
+      "date": "2026-08-05",
+      "startTime": "07:00",
+      "endTime": "19:00",
+      "unpaidBreakMinutes": 30,
+      "tags": [],
+      "status": "worked",
+      "notes": "[sample_13_clean.gold.json EMP-1019 (synthetic)] AM"
+    },
+    {
+      "id": "ed-30-m2a",
+      "jobId": "hosp-city",
+      "date": "2026-08-06",
+      "startTime": "07:00",
+      "endTime": "19:00",
+      "unpaidBreakMinutes": 30,
+      "tags": [],
+      "status": "worked",
+      "notes": "[sample_13_clean.gold.json EMP-1019 (synthetic)] AM"
+    },
+    {
+      "id": "ed-31-m2a",
+      "jobId": "hosp-city",
+      "date": "2026-08-08",
+      "startTime": "07:00",
+      "endTime": "19:00",
+      "unpaidBreakMinutes": 30,
+      "tags": [],
+      "status": "worked",
+      "notes": "[sample_13_clean.gold.json EMP-1019 (synthetic)] AM"
+    },
+    {
+      "id": "ed-32-m2a",
+      "jobId": "hosp-travel",
+      "date": "2026-08-10",
+      "startTime": "19:00",
+      "endTime": "07:00",
+      "unpaidBreakMinutes": 30,
+      "tags": [
+        {
+          "tagKey": "flip",
+          "label": "Flip"
+        }
+      ],
+      "status": "worked",
+      "notes": "[sample_13_clean.gold.json EMP-1019 (synthetic)] AVAILABLE"
+    },
+    {
+      "id": "ed-33-m2a",
+      "jobId": "hosp-travel",
+      "date": "2026-08-12",
+      "startTime": "19:00",
+      "endTime": "07:00",
+      "unpaidBreakMinutes": 30,
+      "tags": [],
+      "status": "worked",
+      "notes": "[sample_13_clean.gold.json EMP-1019 (synthetic)] NIGHT · early out"
+    },
+    {
+      "id": "ed-34-m2a",
+      "jobId": "hosp-city",
+      "date": "2026-08-13",
+      "startTime": "07:00",
+      "endTime": "19:00",
+      "unpaidBreakMinutes": 30,
+      "tags": [],
+      "status": "worked",
+      "notes": "[sample_13_clean.gold.json EMP-1019 (synthetic)] AM"
+    },
+    {
+      "id": "ed-35-m2a",
+      "jobId": "hosp-city",
+      "date": "2026-08-14",
+      "startTime": "07:00",
+      "endTime": "19:00",
+      "unpaidBreakMinutes": 30,
+      "tags": [],
+      "status": "worked",
+      "notes": "[sample_13_clean.gold.json EMP-1019 (synthetic)] AM"
+    },
+    {
+      "id": "ed-36-m2a",
+      "jobId": "hosp-city",
+      "date": "2026-08-15",
+      "startTime": "15:00",
+      "endTime": "23:30",
+      "unpaidBreakMinutes": 30,
+      "tags": [],
+      "status": "worked",
+      "notes": "[sample_13_clean.gold.json EMP-1019 (synthetic)] PM"
+    },
+    {
+      "id": "ed-37-m2a",
+      "jobId": "hosp-city",
+      "date": "2026-08-17",
+      "startTime": "07:00",
+      "endTime": "19:00",
+      "unpaidBreakMinutes": 0,
+      "tags": [],
+      "status": "worked",
+      "notes": "[sample_13_clean.gold.json EMP-1019 (synthetic)] AM"
+    },
+    {
+      "id": "ed-38-m2a",
+      "jobId": "hosp-travel",
+      "date": "2026-08-19",
+      "startTime": "07:00",
+      "endTime": "19:00",
+      "unpaidBreakMinutes": 0,
+      "tags": [],
+      "status": "worked",
+      "notes": "[sample_13_clean.gold.json EMP-1019 (synthetic)] AM"
+    },
+    {
+      "id": "ed-39-m2a",
+      "jobId": "hosp-city",
+      "date": "2026-08-21",
+      "startTime": "15:00",
+      "endTime": "23:30",
+      "unpaidBreakMinutes": 30,
+      "tags": [],
+      "status": "worked",
+      "notes": "[sample_13_clean.gold.json EMP-1019 (synthetic)] PM"
+    },
+    {
+      "id": "ed-40-m2a",
+      "jobId": "hosp-travel",
+      "date": "2026-08-23",
+      "startTime": "11:00",
+      "endTime": "23:00",
+      "unpaidBreakMinutes": 30,
+      "tags": [],
+      "status": "worked",
+      "notes": "[sample_13_clean.gold.json EMP-1019 (synthetic)] PM"
+    },
+    {
+      "id": "ed-41-m2a",
+      "jobId": "hosp-rural",
+      "date": "2026-08-25",
+      "startTime": "19:00",
+      "endTime": "07:00",
+      "unpaidBreakMinutes": 30,
+      "tags": [],
+      "status": "scheduled",
+      "notes": "[sample_13_clean.gold.json EMP-1019 (synthetic)] NIGHT"
+    },
+    {
+      "id": "ed-42-m2a",
+      "jobId": "hosp-city",
+      "date": "2026-08-26",
+      "startTime": "07:00",
+      "endTime": "19:00",
+      "unpaidBreakMinutes": 30,
+      "tags": [],
+      "status": "scheduled",
+      "notes": "[sample_13_clean.gold.json EMP-1019 (synthetic)] AM · no call"
+    },
+    {
+      "id": "ed-43-m2a",
+      "jobId": "hosp-rural",
+      "date": "2026-08-28",
+      "startTime": "19:00",
+      "endTime": "07:00",
+      "unpaidBreakMinutes": 30,
+      "tags": [
+        {
+          "tagKey": "flip",
+          "label": "Flip"
+        }
+      ],
+      "status": "scheduled",
+      "notes": "[sample_13_clean.gold.json EMP-1019 (synthetic)] AVAILABLE"
+    },
+    {
+      "id": "ed-44-m2a",
+      "jobId": "hosp-city",
+      "date": "2026-08-29",
+      "startTime": "07:00",
+      "endTime": "19:00",
+      "unpaidBreakMinutes": 30,
+      "tags": [
+        {
+          "tagKey": "flip",
+          "label": "Flip"
+        }
+      ],
+      "status": "scheduled",
+      "notes": "[sample_13_clean.gold.json EMP-1019 (synthetic)] AVAILABLE"
+    },
+    {
+      "id": "ed-45-m2a",
+      "jobId": "hosp-travel",
+      "date": "2026-08-31",
+      "startTime": "19:00",
+      "endTime": "07:30",
+      "unpaidBreakMinutes": 30,
+      "tags": [],
+      "status": "scheduled",
+      "notes": "[sample_13_clean.gold.json EMP-1019 (synthetic)] NIGHT"
+    },
+    {
+      "id": "ed-46-m2b",
+      "jobId": "hosp-travel",
+      "date": "2026-08-04",
+      "startTime": "15:00",
+      "endTime": "23:30",
+      "unpaidBreakMinutes": 30,
+      "tags": [],
+      "status": "worked",
+      "notes": "[sample_17_clean.gold.json EMP-1023 (synthetic)] PM"
+    },
+    {
+      "id": "ed-47-m2b",
+      "jobId": "hosp-city",
+      "date": "2026-08-14",
+      "startTime": "15:00",
+      "endTime": "23:30",
+      "unpaidBreakMinutes": 30,
+      "tags": [],
+      "status": "worked",
+      "notes": "[sample_17_clean.gold.json EMP-1023 (synthetic)] PM"
+    },
+    {
+      "id": "ed-48-m2b",
+      "jobId": "hosp-travel",
+      "date": "2026-08-28",
+      "startTime": "07:00",
+      "endTime": "19:00",
+      "unpaidBreakMinutes": 30,
+      "tags": [
+        {
+          "tagKey": "flip",
+          "label": "Flip"
+        }
+      ],
+      "status": "scheduled",
+      "notes": "[sample_17_clean.gold.json EMP-1023 (synthetic)] AVAILABLE"
+    },
+    {
+      "id": "ed-49-m2b",
+      "jobId": "hosp-rural",
+      "date": "2026-08-31",
+      "startTime": "07:00",
+      "endTime": "19:00",
+      "unpaidBreakMinutes": 30,
+      "tags": [
+        {
+          "tagKey": "flip",
+          "label": "Flip"
+        }
+      ],
+      "status": "scheduled",
+      "notes": "[sample_17_clean.gold.json EMP-1023 (synthetic)] AVAILABLE"
+    }
+  ],
+  "paychecks": [],
+  "netProfile": {
+    "enabled": true,
+    "filingStatus": "single",
+    "federalWithholdingBps": 1400,
+    "stateWithholdingBps": 380,
+    "includeFica": true,
+    "perJobDeductions": {
+      "hosp-rural": {
+        "preTaxRetirementBps": 400,
+        "preTaxFixedPerPeriod": "45.00",
+        "postTaxFixedPerPeriod": "0.00"
+      },
+      "hosp-city": {
+        "preTaxRetirementBps": 600,
+        "preTaxFixedPerPeriod": "85.00",
+        "postTaxFixedPerPeriod": "12.50"
+      },
+      "hosp-travel": {
+        "preTaxRetirementBps": 0,
+        "preTaxFixedPerPeriod": "0.00",
+        "postTaxFixedPerPeriod": "0.00"
+      }
+    }
+  }
+}
