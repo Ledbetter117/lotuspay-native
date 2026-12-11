@@ -14,7 +14,7 @@ build:
           set -e
           cd build
           shasum -a 256 -c evidence/SHA256SUMS.txt
-          /usr/bin/python3 -m zipfile -c LotusPay-personal.zip LotusPay-for-signing.ipa evidence
+          /usr/bin/tar -acf LotusPay-personal.zip LotusPay-for-signing.ipa evidence
           unzip -tq LotusPay-personal.zip
     - eas/upload_artifact:
         inputs:
