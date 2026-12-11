@@ -12,6 +12,10 @@ where npx.cmd >nul 2>&1 || (
     echo Install Node.js 22 or later on Windows, then open this file again.
     goto failed
 )
+node.exe -e "process.exit(Number.parseInt(process.versions.node,10) >= 22 ? 0 : 1)" || (
+    echo Install Node.js 22 or later on Windows, then open this file again.
+    goto failed
+)
 set "EAS=npx.cmd --yes eas-cli@28.2.0"
 call %EAS% whoami --json >nul
 if errorlevel 1 (
