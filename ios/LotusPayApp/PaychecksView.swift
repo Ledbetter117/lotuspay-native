@@ -123,7 +123,7 @@ private struct ComparisonView: View {
         .confirmationDialog("Delete this entered paycheck?", isPresented: $deleting) {
             Button("Delete paycheck", role: .destructive) {
                 if book.change({ $0.paychecks.removeAll { $0.id == check.id } }) { dismiss() }
-            }
+            }.accessibilityIdentifier("confirmDeletePaycheck")
         } message: { Text("The shifts and estimate history stay in your ledger.") }
     }
 }

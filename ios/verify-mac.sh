@@ -71,5 +71,5 @@ package_test LotusData "platform=iOS Simulator,id=$sim" CoreData-iPhone LotusDat
 xcodebuild -project LotusPay.xcodeproj -scheme LotusPay -configuration Debug \
     -destination "platform=iOS Simulator,id=$sim" -derivedDataPath "$out/DerivedData" \
     -parallel-testing-enabled NO -resultBundlePath "$out/Simulator.xcresult" test 2>&1 | tee "$out/simulator.log"
-check_tests "$out/Simulator.xcresult" 3
+check_tests "$out/Simulator.xcresult" 4
 echo "Package tests, unsigned native archive and simulator passed. Physical iPhone acceptance still needs DEVICE-CHECK.md."
