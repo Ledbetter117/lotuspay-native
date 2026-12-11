@@ -21,6 +21,7 @@ node_modules/
 .npm/
 dist/
 build/
+!/distribution/iphone/.eas/build/
 release/
 playwright-report/
 test-results/

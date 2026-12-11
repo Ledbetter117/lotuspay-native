@@ -21,8 +21,34 @@ import LotusReports
     @Published private(set) var isReady = false
     @Published private(set) var generation = UUID()
     @Published private(set) var recoveryFiles: [URL] = []
+    @Published private(set) var lastDiagnostic: SupportDiagnostic
+    @Published private(set) var diagnosticIsTemporary = false
     @Published var failure: String?
     private var database: LocalLedgerStore?
+    private let diagnosticStore: SupportDiagnosticStore?
+
+    init() {
+        var directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("LotusPaySupport", isDirectory: true)
+        #if DEBUG
+        if let raw = ProcessInfo.processInfo.environment["LOTUSPAY_UI_TEST_STORE"], let id = UUID(uuidString: raw) {
+            directory = directory?.appendingPathComponent("UITests").appendingPathComponent(id.uuidString)
+        }
+        #endif
+        let store = directory.map {
+            SupportDiagnosticStore(directory: $0,
+                version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+                build: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String)
+        }
+        diagnosticStore = store
+        lastDiagnostic = store?.load() ?? SupportDiagnostic()
+    }
+
+    func recordFailure(_ operation: SupportDiagnostic.Operation, _ error: Error) {
+        let diagnostic = SupportDiagnostic(operation, error: error)
+        lastDiagnostic = diagnostic
+        diagnosticIsTemporary = diagnosticStore?.save(diagnostic) != true
+    }
 
     func open() {
         guard !isReady else { return }
@@ -32,6 +58,9 @@ import LotusReports
             if let raw = ProcessInfo.processInfo.environment["LOTUSPAY_UI_TEST_STORE"], let id = UUID(uuidString: raw) {
                 directory = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
                     .appendingPathComponent("UITests").appendingPathComponent(id.uuidString)
+                if ProcessInfo.processInfo.environment["LOTUSPAY_UI_TEST_FIXTURE"] == "unavailable" {
+                    throw BackupError.damagedStore
+                }
             }
             #endif
             let store = try LocalLedgerStore(directory: directory)
@@ -52,13 +81,17 @@ import LotusReports
             failure = nil
             isReady = true
         } catch {
+            recordFailure(.openStore, error)
             recoveryFiles = (try? LocalLedgerStore.recoveryBackups(in: directory)) ?? []
             failure = "Your records could not be opened. Unlock your iPhone and try again. \(error.localizedDescription)"
         }
     }
 
     @discardableResult func change(_ edit: (inout Ledger) throws -> Void) -> Bool {
-        guard let database, isReady else { return false }
+        guard let database, isReady else {
+            recordFailure(.save, BackupError.storageUnavailable)
+            return false
+        }
         do {
             var next = ledger
             try edit(&next)
@@ -69,6 +102,7 @@ import LotusReports
             generation = UUID()
             return true
         } catch {
+            recordFailure(.save, error)
             failure = error.localizedDescription
             return false
         }
@@ -112,15 +146,18 @@ struct RootView: View {
                 .sheet(isPresented: $addShift) { NavigationStack { ShiftEditor(ledger: book.ledger) } }
                 .sheet(isPresented: $addJob) { NavigationStack { JobEditor(job: nil) } }
             } else if let error = book.failure {
-                VStack(alignment: .leading, spacing: 16) {
-                    Label("Local records unavailable", systemImage: "lock")
-                        .font(.title2.bold())
-                    Text(error)
-                    Button("Retry", action: book.open).buttonStyle(.borderedProminent)
-                    ForEach(book.recoveryFiles, id: \.self) { file in
-                        ShareLink("Save recovery copy in Files", item: file)
-                    }
-                }.padding()
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        Label("Local records unavailable", systemImage: "lock")
+                            .font(.title2.bold())
+                        Text(error)
+                        Button("Retry", action: book.open).buttonStyle(.borderedProminent)
+                        SupportReportButton(diagnostic: book.lastDiagnostic, isTemporary: book.diagnosticIsTemporary)
+                        ForEach(book.recoveryFiles, id: \.self) { file in
+                            ShareLink("Save recovery copy in Files", item: file)
+                        }
+                    }.frame(maxWidth: .infinity, alignment: .leading).padding()
+                }
             } else {
                 ProgressView("Opening LotusPay")
             }

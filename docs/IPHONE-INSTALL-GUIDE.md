@@ -1,6 +1,6 @@
 # LotusPay web edition on iPhone
 
-For the native standalone app, follow the [SwiftUI iPhone installation guide](../ios/README.md). This page covers the earlier web edition and can help you export its existing data.
+To install native LotusPay from Windows, use the separate iPhone kit. This page covers the earlier web edition and its data export. [Native Windows installation guide](WINDOWS-IPHONE.md)
 
 LotusPay is built to run **100% locally on your iPhone** — no account, no login, no ads, and no cloud server. Once saved to your Home Screen, it opens full-screen like a native app and works completely offline (even in hospital basement units or Airplane Mode).
 

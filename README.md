@@ -1,6 +1,6 @@
 # LotusPay for iPhone
 
-The native SwiftUI app records shifts, estimates pay and checks actual paychecks on the device. The source kit includes the Xcode project and all three Swift packages. Windows verified 39 Swift tests. An Apple SDK build, signing and offline device acceptance remain pending. [Local iPhone build and installation](ios/README.md)
+LotusPay records shifts, estimates pay and checks paychecks locally on iPhone. Extract the Windows kit and open **Start-LotusPay.cmd** to build through Expo. Choose a registered-device install link or personal signing with AltStore Classic. [Install, report an issue and update](docs/WINDOWS-IPHONE.md)
 
 ## Browser edition and backup migration
 

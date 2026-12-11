@@ -1,0 +1,22 @@
+build:
+  name: LotusPay for personal Windows signing
+  steps:
+    - eas/checkout
+    - run:
+        name: Test the native application
+        command: bash ios/verify-mac.sh
+    - run:
+        name: Package the unsigned device binary for AltStore Classic
+        command: bash ios/package-iphone.sh personal
+    - run:
+        name: Bundle the verified IPA and symbols for one download
+        command: |
+          set -e
+          cd build
+          shasum -a 256 -c evidence/SHA256SUMS.txt
+          /usr/bin/python3 -m zipfile -c LotusPay-personal.zip LotusPay-for-signing.ipa evidence
+          unzip -tq LotusPay-personal.zip
+    - eas/upload_artifact:
+        inputs:
+          type: build-artifact
+          path: build/LotusPay-personal.zip

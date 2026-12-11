@@ -1,0 +1,13 @@
+{
+  "cli": { "version": "28.2.0", "appVersionSource": "local" },
+  "build": {
+    "preview": {
+      "distribution": "internal",
+      "ios": { "scheme": "LotusPay", "buildConfiguration": "Release", "image": "macos-sequoia-15.6-xcode-16.4", "config": "signed.yml" }
+    },
+    "personal": {
+      "extends": "preview",
+      "ios": { "withoutCredentials": true, "config": "personal.yml" }
+    }
+  }
+}

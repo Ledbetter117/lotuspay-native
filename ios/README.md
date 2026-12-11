@@ -2,14 +2,14 @@
 
 LotusPay is a native SwiftUI shift and pay planner for iPhone, with protected, offline storage. The native source in this folder builds independently of the web project. Its deployment target is iOS 16 or later. All three Swift packages are included. The Apple verification script uses full Xcode 16 or later with a matching iOS SDK, an iPhone simulator runtime and Xcode command-line tools.
 
-**Current delivery is native source.** From a checkout, start in this `ios` directory. For transfer, use the supplied **LotusPay-iPhone-source.zip** beside the delivery receipt and **SHA256SUMS.txt**. Compare its digest with `shasum -a 256 LotusPay-iPhone-source.zip` on the Mac. Extract it and enter `ios`. The Windows handoff includes no signed iPhone binary. A Mac is currently unavailable, so the owner’s first Apple build and physical install are outstanding.
+**From Windows**, extract **LotusPay-Windows-iPhone.zip** and open **Start-LotusPay.cmd**. Expo supplies the Apple build machine. A registered iPhone can install using a private link. A free Apple account can sign and install the build using AltStore Classic. [Windows instructions and updates](../docs/WINDOWS-IPHONE.md)
 
-## First install
+## Local Xcode developer workflow
 
 Use a disposable, English-language iPhone simulator signed out of iCloud for the automated Files test. The test saves a uniquely named synthetic JSON backup locally, restores a recorded paycheck after deletion, verifies the estimate after relaunch and undoes the import. Set `LOTUSPAY_SIMULATOR_UDID` to that simulator’s identifier when several runtimes are installed.
 
 1. On a Mac with full Xcode, unpack the entire source ZIP into a writable folder. Keep `Packages`, `LotusPayApp`, `LotusPayUITests` and `LotusPay.xcodeproj` together. From this folder run `bash verify-mac.sh`. The script compiles the Apple persistence code, runs the package tests, produces an unsigned iOS archive and runs the iPhone simulator tests. It prints the evidence directory. [Apple Xcode requirements](https://developer.apple.com/xcode/system-requirements/)
-2. Open `LotusPay.xcodeproj`. In Xcode Settings → Accounts, use the Apple account that will own the development installation. Select the **LotusPay** target and your team under **Signing & Capabilities**. In the project’s **Build Settings**, set `LOTUSPAY_BUNDLE_ID` to the unique identifier you own. Keep that identifier and team for this app’s updates. If running UI tests on hardware, set the same signing team for **LotusPayUITests**. [Apple device and signing guide](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices)
+2. Open `LotusPay.xcodeproj` and select your team in **Signing & Capabilities**. Under **Build Settings**, set `LOTUSPAY_BUNDLE_ID` in Debug and Release on both **LotusPay** and **LotusPayUITests** when using a custom identifier. Keep the signing team and identifier for updates. The script below also accepts these values. [Apple device and signing guide](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices)
 3. Connect and unlock the iPhone, trust the Mac, and enable Developer Mode if the phone requests it. Select the physical phone as the destination. Let Xcode prepare the development signing profile. For a genuine first offline launch, use **Product → Build** and run the command below in the source folder. The script installs the signed build and leaves the app closed. Disconnect the cable, turn on Airplane Mode, then tap LotusPay. Complete the [on-device check](DEVICE-CHECK.md). Local development signing can expire. Export the ledger before removing the app or changing signing teams. [Apple Developer Mode](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device)
 
 ```sh
@@ -27,7 +27,7 @@ LOTUSPAY_OFFLINE_PROFILE='Your installed offline profile name' bash install-loca
 
 **Install with a signed file.** The script also produces `LotusPay-development.ipa` on the Mac. For iOS 16 devices or phones unavailable to `devicectl`, prefix the install command with `LOTUSPAY_INSTALL_METHOD=ipa`. In Xcode **Window → Devices and Simulators → Devices**, select the phone. Click **+** under Installed Apps and select the IPA printed by the script. Apple Configurator also accepts this signed IPA. Both methods let you install without opening the app. [Apple’s IPA installation instructions](https://help.apple.com/xcode/mac/current/en.lproj/devade83d1d7.html)
 
-The source ZIP opens in Xcode. A signed installation requires the developer’s own signing team, an eligible iPhone and a compatible Mac. TestFlight and App Store distribution are later, separately authorized options.
+A signed installation requires an eligible iPhone and valid signing credentials. The Windows guide covers hosted builds and signing on a personal Apple account.
 
 ## Everyday use
 

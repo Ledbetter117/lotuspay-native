@@ -1,0 +1,21 @@
+build:
+  name: LotusPay registered iPhone
+  steps:
+    - eas/checkout
+    - run:
+        name: Test the native application
+        command: bash ios/verify-mac.sh
+    - eas/configure_ios_credentials:
+        inputs:
+          build_configuration: Release
+    - run:
+        name: Export and verify the signed iPhone application
+        command: bash ios/package-iphone.sh signed
+    - eas/upload_artifact:
+        inputs:
+          type: build-artifact
+          path: build/evidence
+    - eas/upload_artifact:
+        inputs:
+          type: application-archive
+          path: build/LotusPay.ipa

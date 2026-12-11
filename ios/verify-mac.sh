@@ -1,21 +1,38 @@
 #!/bin/bash
-# Run with bash from the transferred iOS source. All build output stays on this Mac.
+# Validate the native app and leave the verified archive on this builder for packaging.
 set -euo pipefail
+umask 077
 cd "$(dirname "$0")"
 [[ "$(uname -s)" == Darwin ]] || { echo "Full Xcode on macOS is required for this check." >&2; exit 2; }
-xcodebuild -version
-xcrun --sdk iphoneos --show-sdk-version
+here="$PWD"
+helper="$here/iphone_artifact.py"
+build="$here/../build"
+mkdir -p "$build"
 out="$(mktemp -d "${TMPDIR:-/tmp}/lotuspay-check.XXXXXX")"
+mkdir "$out/evidence"
+pointer="$(mktemp "$build/.lotuspay-pointer.XXXXXX")"
+printf '%s\n' "$out" > "$pointer"
+mv -f "$pointer" "$build/.lotuspay-verification"
+# Each attempt immediately invalidates the previous pointer. Only a successful run gets a receipt.
 echo "Local build and test evidence: $out"
-xcrun swift --version
+{
+    xcodebuild -version
+    xcrun --sdk iphoneos --show-sdk-version
+    xcrun swift --version
+} > "$out/evidence/tool-versions.txt"
+cat "$out/evidence/tool-versions.txt"
+
 check_tests() {
-    local bundle="$1" minimum="$2"
-    xcrun xcresulttool get test-results summary --path "$bundle" > "$bundle-summary.json"
-    /usr/bin/python3 -c 'import json, sys; r=json.load(open(sys.argv[1])); assert r["passedTests"] >= int(sys.argv[2]) and r["failedTests"] == 0 and r.get("skippedTests", 0) == 0, r' "$bundle-summary.json" "$minimum"
+    local result="$1" source="$2" floor="$3"
+    xcrun xcresulttool get test-results summary --path "$out/$result.xcresult" > "$out/$result-summary.json"
+    xcrun xcresulttool get test-results tests --path "$out/$result.xcresult" > "$out/$result-cases.json"
+    /usr/bin/python3 "$helper" tests "$out/$result-summary.json" "$out/$result-cases.json" "$source" "$floor" > "$out/evidence/tests-$result.json"
 }
 package_test() (
-    local package="$1" destination="$2" result="$3" testable="$4" minimum="${5:-1}"
+    local package="$1" destination="$2" result="$3" testable="$4"
+    local source="$here/Packages/$package/Tests/$testable"
     cd "Packages/$package"
+    if [[ ! -d "$source" ]]; then source="$source.swift"; fi
     xcodebuild -list -json > "$out/$package-schemes.json"
     local scheme
     scheme="$(/usr/bin/python3 - "$out/$package-schemes.json" "$package" <<'PY'
@@ -30,46 +47,32 @@ PY
 )"
     xcodebuild -scheme "$scheme" -destination "$destination" -derivedDataPath "$out/build-$result" \
         -only-testing:"$testable" -parallel-testing-enabled NO -resultBundlePath "$out/$result.xcresult" test 2>&1 | tee "$out/$result.log"
-    check_tests "$out/$result.xcresult" "$minimum"
+    check_tests "$result" "$source" "${5:-1}"
 )
 for package in PayCore LotusData LotusReports; do
     package_test "$package" 'platform=macOS' "$package" "${package}Tests"
 done
-xcodebuild -project LotusPay.xcodeproj -scheme LotusPay -configuration Release -destination 'generic/platform=iOS' \
-    -derivedDataPath "$out/DerivedData" -archivePath "$out/LotusPay.xcarchive" CODE_SIGNING_ALLOWED=NO archive 2>&1 | tee "$out/archive.log"
-app="$out/LotusPay.xcarchive/Products/Applications/LotusPay.app"
-test -x "$app/LotusPay"
-file "$app/LotusPay" | tee "$out/binary.txt"
-grep -q 'Mach-O' "$out/binary.txt"
-otool -L "$app/LotusPay" > "$out/dependencies.txt"
-if grep -E 'WebKit.framework|JavaScriptCore.framework' "$out/dependencies.txt"; then exit 1; fi
-if find "$app" -type f \( -iname '*.html' -o -iname '*.js' -o -iname '*.css' \) | grep -q .; then
-    echo "Unexpected web asset in the native archive" >&2
-    exit 1
+
+release=(-project LotusPay.xcodeproj -scheme LotusPay -configuration Release -destination 'generic/platform=iOS')
+xcodebuild "${release[@]}" -showBuildSettings -json | /usr/bin/python3 "$helper" release > "$out/evidence/release.json"
+archive="$out/LotusPay.xcarchive"
+xcodebuild "${release[@]}" -derivedDataPath "$out/DerivedData" -archivePath "$archive" \
+    CODE_SIGNING_ALLOWED=NO archive 2>&1 | tee "$out/archive.log"
+/usr/bin/python3 "$helper" app "$archive/Products/Applications/LotusPay.app" "$archive/dSYMs/LotusPay.app.dSYM" \
+    "$out/evidence/release.json" personal > "$out/evidence/unsigned-archive.json"
+
+sim="${LOTUSPAY_SIMULATOR_UDID:-}"
+if [[ -z "$sim" ]]; then
+    selection="$(/usr/bin/python3 "$helper" sim)"
+    sim="${selection#* }"
+    if [[ "$selection" == created\ * ]]; then
+        trap 'xcrun simctl shutdown "$sim" >/dev/null 2>&1 || true; xcrun simctl delete "$sim" >/dev/null 2>&1 || true' EXIT
+    fi
 fi
-plutil -lint "$app/PrivacyInfo.xcprivacy"
-for model in LotusPay1 LotusPay2; do
-    test -n "$(find "$app" -path "*/LotusPay.momd/$model.mom" -print -quit)" || { echo "Archive missing compiled $model.mom" >&2; exit 1; }
-done
-xcrun simctl list devices available -j > "$out/devices.json"
-sim="${LOTUSPAY_SIMULATOR_UDID:-$(/usr/bin/python3 - "$out/devices.json" <<'PY'
-import json, sys
-runtimes = json.load(open(sys.argv[1]))["devices"]
-matches = []
-for runtime, items in runtimes.items():
-    if "SimRuntime.iOS-" not in runtime:
-        continue
-    version = tuple(int(n) for n in runtime.split("SimRuntime.iOS-")[-1].split("-") if n.isdigit())
-    for device in items:
-        if version >= (16,) and device.get("isAvailable") and "iPhone" in device.get("deviceTypeIdentifier", device["name"]):
-            matches.append((device["state"] == "Booted", version, device["udid"]))
-print(max(matches)[-1] if matches else "")
-PY
-)}"
-[[ -n "$sim" ]] || { echo "Install an iPhone simulator runtime in Xcode Settings, then rerun." >&2; exit 2; }
 package_test LotusData "platform=iOS Simulator,id=$sim" CoreData-iPhone LotusDataTests/LocalLedgerStoreTests 6
 xcodebuild -project LotusPay.xcodeproj -scheme LotusPay -configuration Debug \
     -destination "platform=iOS Simulator,id=$sim" -derivedDataPath "$out/DerivedData" \
     -parallel-testing-enabled NO -resultBundlePath "$out/Simulator.xcresult" test 2>&1 | tee "$out/simulator.log"
-check_tests "$out/Simulator.xcresult" 4
-echo "Package tests, unsigned native archive and simulator passed. Physical iPhone acceptance still needs DEVICE-CHECK.md."
+check_tests Simulator "$here/LotusPayUITests" 6
+printf '%s\n' passed > "$out/verification-passed"
+echo "The unsigned device archive and simulator tests passed. The physical iPhone checks remain open."

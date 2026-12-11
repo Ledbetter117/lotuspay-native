@@ -2,6 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 import PayCore
 import LotusData
+import LotusReports
 
 private struct BackupFile: FileDocument {
     static var readableContentTypes: [UTType] { [.json] }
@@ -36,6 +37,9 @@ struct ProfileView: View {
             }
             Section("Pay estimates") {
                 NavigationLink("Optional take-home estimate") { NetSettings(profile: book.ledger.netProfile) }
+            }
+            Section("Support") {
+                SupportReportButton(diagnostic: book.lastDiagnostic, isTemporary: book.diagnosticIsTemporary)
             }
             Section("On this iPhone") {
                 Text("LotusPay saves pay records on this device. Export a backup before changing phones or deleting the app.")
@@ -86,12 +90,12 @@ struct ProfileView: View {
                         }.value
                         previewGeneration = book.generation
                         pending = preview
-                    } catch { message = error.localizedDescription }
+                    } catch { backupFailed(.readBackup, error) }
                 }
-            } catch { if (error as NSError).code != NSUserCancelledError { message = error.localizedDescription } }
+            } catch { backupFailed(.readBackup, error) }
         }
         .fileExporter(isPresented: $exporting, document: document, contentType: .json, defaultFilename: "LotusPay-backup") { result in
-            if case .failure(let error) = result, (error as NSError).code != NSUserCancelledError { message = error.localizedDescription }
+            if case .failure(let error) = result { backupFailed(.exportBackup, error) }
             document = nil
         }
         .sheet(isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } })) {
@@ -99,7 +103,7 @@ struct ProfileView: View {
         }
         .confirmationDialog("Restore the records from immediately before the last import?", isPresented: $undo) {
             Button("Restore previous records", role: .destructive) {
-                do { try book.restorePrevious(); message = "Previous records restored." } catch { message = error.localizedDescription }
+                do { try book.restorePrevious(); message = "Previous records restored." } catch { backupFailed(.undoImport, error) }
             }
         } message: { Text("Later edits will be replaced. Export a full backup first if you want to keep them.") }
         .alert("Backup", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
@@ -107,9 +111,16 @@ struct ProfileView: View {
         } message: { Text(message ?? "") }
     }
 
+    private func backupFailed(_ operation: SupportDiagnostic.Operation, _ error: Error) {
+        let fault = error as NSError
+        guard !(fault.domain == NSCocoaErrorDomain && fault.code == NSUserCancelledError) else { return }
+        book.recordFailure(operation, error)
+        message = error.localizedDescription
+    }
+
     private func export(version: Int) {
         do { document = BackupFile(data: try Backup.encode(book.ledger, version: version)); exporting = true }
-        catch { message = error.localizedDescription }
+        catch { backupFailed(.exportBackup, error) }
     }
     private func importReview(_ preview: BackupPreview) -> some View {
         List {
@@ -129,13 +140,50 @@ struct ProfileView: View {
                 Button("Done") { pending = nil }
             } else { Button("Replace with this backup", role: .destructive) {
                 guard previewGeneration == book.generation else {
+                    book.recordFailure(.importBackup, BackupError.storeChanged)
                     pending = nil; message = "Your records changed. Reopen the backup to review it against the current ledger."; return
                 }
                 do { try book.replace(preview.ledger); pending = nil; message = "Backup imported." }
-                catch { pending = nil; message = error.localizedDescription }
+                catch { pending = nil; backupFailed(.importBackup, error) }
             } }
         }.navigationTitle("Review import")
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { pending = nil } } }
+    }
+}
+
+struct SupportReportButton: View {
+    let diagnostic: SupportDiagnostic
+    let isTemporary: Bool
+    @State private var showing = false
+
+    var body: some View {
+        Button("Support report") { showing = true }
+            .sheet(isPresented: $showing) {
+                let text = diagnostic.text(
+                    version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+                    build: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String,
+                    system: ProcessInfo.processInfo.operatingSystemVersion)
+                NavigationStack {
+                    Form {
+                        Section {
+                            Text(verbatim: text).textSelection(.enabled).accessibilityIdentifier("supportReportPreview")
+                        } header: { Text("Report preview") } footer: {
+                            Text(isTemporary
+                                 ? "This iPhone could not save the code. Share it before closing LotusPay."
+                                 : "The code identifies the last failure recorded by this LotusPay version and build. Choose where to share this text.")
+                        }
+                        ShareLink(item: text) { Label("Share report", systemImage: "square.and.arrow.up") }
+                            .accessibilityIdentifier("shareSupportReport")
+                        Section {
+                            LabeledContent("Installed bundle ID") {
+                                Text(verbatim: Bundle.main.bundleIdentifier ?? "Unavailable").textSelection(.enabled)
+                            }.accessibilityIdentifier("supportBundleIdentifier")
+                        } footer: { Text("Use this identifier to match this installation during an update. It is visible only on this screen.") }
+                    }
+                    .navigationTitle("Support report")
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showing = false } } }
+                }
+            }
     }
 }
 

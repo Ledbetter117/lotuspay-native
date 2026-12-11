@@ -9,6 +9,50 @@ final class OfflineEntryTests: XCTestCase {
         return app
     }
 
+    private func checkSupportPreview(_ app: XCUIApplication, code: String) {
+        let show = app.buttons["Support report"]
+        if !show.isHittable { app.swipeDown() }
+        XCTAssertTrue(show.waitForExistence(timeout: 8))
+        show.tap()
+        let preview = app.staticTexts["supportReportPreview"]
+        XCTAssertTrue(preview.waitForExistence(timeout: 8))
+        let version = #"[0-9]+(?:\.[0-9]+){0,2}(?:(?:d|a|b|fc)[0-9]+)?"#
+        let pattern = #"\ALotusPay "# + version + #" \(build "# + version +
+                      #"\)\niOS [0-9]+\.[0-9]+\.[0-9]+\nOperation code "# + NSRegularExpression.escapedPattern(for: code) + #"\z"#
+        XCTAssertNotNil(preview.label.range(of: pattern, options: .regularExpression), preview.label)
+        XCTAssertTrue(app.buttons["shareSupportReport"].isHittable)
+        XCTAssertTrue(app.descendants(matching: .any)["supportBundleIdentifier"].exists)
+        app.buttons["Done"].tap()
+    }
+
+    func testSupportReportFromProfileShowsOnlyPreviewedFieldsAndBackupFailure() {
+        let app = launch("shift")
+        let profile = app.tabBars.buttons["Profile"]
+        XCTAssertTrue(profile.waitForExistence(timeout: 8))
+        profile.tap()
+        checkSupportPreview(app, code: "NONE")
+        let undo = app.buttons["Undo last import"]
+        if !undo.isHittable { app.swipeUp() }
+        undo.tap()
+        app.buttons["Restore previous records"].tap()
+        let ok = app.alerts.buttons["OK"]
+        XCTAssertTrue(ok.waitForExistence(timeout: 8))
+        ok.tap()
+        checkSupportPreview(app, code: "BACKUP_UNDO.NO_PREVIOUS_IMPORT")
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(profile.waitForExistence(timeout: 8))
+        profile.tap()
+        checkSupportPreview(app, code: "BACKUP_UNDO.NO_PREVIOUS_IMPORT")
+    }
+
+    func testSupportReportAvailableWhenStoreCannotOpen() {
+        let app = launch("unavailable")
+        XCTAssertTrue(app.buttons["Retry"].waitForExistence(timeout: 8))
+        checkSupportPreview(app, code: "STORE_OPEN.DAMAGED_STORE")
+        XCTAssertTrue(app.buttons["Retry"].isHittable)
+    }
+
     func testNewUserCreatesJobLogsShiftAndRelaunches() {
         let app = launch()
         let firstJob = app.buttons["Add first job"]
