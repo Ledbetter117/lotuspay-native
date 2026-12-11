@@ -1,4 +1,4 @@
-import type { Job, PayPeriodWindow } from './types';
+import type { Job, PayPeriodWindow, Shift } from './types';
 
 const YMD_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const YM_RE = /^(\d{4})-(\d{2})$/;
@@ -165,6 +165,26 @@ export function computeWallElapsedMinutes(startTime: string, endTime: string): n
     return 1440 - startMin + endMin;
   }
   return endMin - startMin;
+}
+
+export function validateTimedBreaks(shift: Pick<Shift, 'startTime' | 'endTime' | 'dstAdjustmentMinutes' | 'unpaidBreakMinutes' | 'timedBreaks'>): string | undefined {
+  if (shift.timedBreaks === undefined) return;
+  let elapsed: number;
+  try {
+    elapsed = Math.max(0, computeWallElapsedMinutes(shift.startTime, shift.endTime) + (shift.dstAdjustmentMinutes ?? 0));
+  } catch {
+    return 'Enter valid shift start and end times before adding timed breaks.';
+  }
+  let previousEnd = 0;
+  let total = 0;
+  for (const { offsetMinutes, minutes } of [...shift.timedBreaks].sort((a, b) => a.offsetMinutes - b.offsetMinutes)) {
+    if (!Number.isInteger(offsetMinutes) || !Number.isInteger(minutes) || minutes < 1 || offsetMinutes < previousEnd || offsetMinutes + minutes > elapsed) {
+      return 'Each timed break must fit inside this shift and must not overlap another break.';
+    }
+    previousEnd = offsetMinutes + minutes;
+    total += minutes;
+  }
+  if (total !== shift.unpaidBreakMinutes) return 'Timed breaks must add up to the total unpaid break minutes.';
 }
 
 export function getWorkweekRange(

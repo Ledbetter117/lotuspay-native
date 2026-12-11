@@ -22,34 +22,51 @@ describe('2-Month ED Evaluation Adversarial T&E Stress Probes (Zero-Defect Verif
   const state: AppStateData = importAppStateJsonString(fixtureRaw);
 
   it('PROBE 1: Full 2-month ED schedule summary (July + August Earned vs July/Aug/Sep Paid exact cent conservation)', () => {
-    const earnedJul = calculatePeriodSummary(state.jobs, state.shifts, {
+    const originalJuly = calculatePeriodSummary(state.jobs, state.shifts, { basis: 'earned_month', yearMonth: '2026-07' });
+    expect(originalJuly.jobs.find(j => j.jobId === 'hosp-travel')!.breakTimeNeededShiftIds).toContain('ed-20-m1a');
+    const unresolved = calculatePeriodSummary(state.jobs, state.shifts, {
+      basis: 'pay_period', windowStart: '2026-07-01', windowEnd: '2026-08-31',
+    });
+    const travel = unresolved.jobs.find(j => j.jobId === 'hosp-travel')!;
+    expect(travel.breakTimeNeededShiftIds).toEqual(['ed-20-m1a']);
+    // All legal break placements leave the four-hour 0.5x premium intact. The 1x tier varies.
+    expect(travel.components.filter(c => c.category === 'overtime' && c.shiftIds.includes('ed-25-m2a'))
+      .map(c => [c.minutes, c.amountCents])).toEqual([[240n, 17941n]]);
+    const rural = unresolved.jobs.find(j => j.jobId === 'hosp-rural')!;
+    // Exact weighted OT is 273,787.5 eligible cents × 630 / (2 × 3,480) = 24,782.489... cents.
+    expect(rural.components.find(c => c.category === 'overtime' && c.shiftIds.includes('ed-22-m1b'))!.amountCents).toBe(24782n);
+    expect(unresolved.combinedGrossCents).toBe(2729672n);
+    // Supply the July 31 overnight break for this conservation check; keep the original legacy fixture above.
+    const shifts = state.shifts.map(s => s.id === 'ed-20-m1a'
+      ? { ...s, timedBreaks: [{ offsetMinutes: 300, minutes: s.unpaidBreakMinutes }] } : s);
+    const earnedJul = calculatePeriodSummary(state.jobs, shifts, {
       basis: 'earned_month',
       yearMonth: '2026-07',
       netProfile: state.netProfile,
     });
-    const earnedAug = calculatePeriodSummary(state.jobs, state.shifts, {
+    const earnedAug = calculatePeriodSummary(state.jobs, shifts, {
       basis: 'earned_month',
       yearMonth: '2026-08',
       netProfile: state.netProfile,
     });
-    const fullTwoMonth = calculatePeriodSummary(state.jobs, state.shifts, {
+    const fullTwoMonth = calculatePeriodSummary(state.jobs, shifts, {
       basis: 'pay_period',
       windowStart: '2026-07-01',
       windowEnd: '2026-08-31',
       netProfile: state.netProfile,
     });
 
-    const paidJul = calculatePeriodSummary(state.jobs, state.shifts, {
+    const paidJul = calculatePeriodSummary(state.jobs, shifts, {
       basis: 'paid_month',
       yearMonth: '2026-07',
       netProfile: state.netProfile,
     });
-    const paidAug = calculatePeriodSummary(state.jobs, state.shifts, {
+    const paidAug = calculatePeriodSummary(state.jobs, shifts, {
       basis: 'paid_month',
       yearMonth: '2026-08',
       netProfile: state.netProfile,
     });
-    const paidSep = calculatePeriodSummary(state.jobs, state.shifts, {
+    const paidSep = calculatePeriodSummary(state.jobs, shifts, {
       basis: 'paid_month',
       yearMonth: '2026-09',
       netProfile: state.netProfile,

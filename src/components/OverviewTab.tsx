@@ -91,6 +91,12 @@ export const OverviewTab: React.FC<OverviewTabProps> = React.memo(
     }, [jobs]);
 
     const activeJobs = useMemo(() => jobs.filter((j) => !j.archived), [jobs]);
+    const breakIds = new Set(summary.jobs.flatMap(j => [...j.breakTimeNeededShiftIds, ...j.forecastBreakTimeNeededShiftIds]));
+    const needsWorkedBreak = summary.jobs.some(j => j.breakTimeNeededShiftIds.length);
+    const needsWorkedPool = summary.jobs.some(j => j.overtimePoolConflict && j.paidMinutes > 0n);
+    const poolIssues = [...new Set(summary.jobs.flatMap(j => j.overtimePoolConflict ? [j.overtimePoolConflict] : []))];
+    const incompleteForecast = summary.jobs.some(j => j.forecastBreakTimeNeededShiftIds.length ||
+      (j.overtimePoolConflict && j.scheduledMinutes > 0n));
 
     // Auto-clear stale jobFilterId if an archived job drops out of summary.jobs (P2-1)
     const activeFilterId =
@@ -106,6 +112,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = React.memo(
       }
       const inWindow = shifts
         .filter((s) => {
+          if (s.status !== 'cancelled') return !!summary.shiftCalcById[s.id];
           const wins = allowedJobWindows.get(s.jobId);
           if (!wins || wins.length === 0) return false;
           return wins.some((w) => s.date >= w.startDate && s.date <= w.endDate);
@@ -121,7 +128,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = React.memo(
         scheduledShifts: inWindow.filter((s) => s.status === 'scheduled' && matchesFilter(s)),
         cancelledShifts: inWindow.filter((s) => s.status === 'cancelled' && matchesFilter(s)),
       };
-    }, [shifts, summary.jobs, activeFilterId]);
+    }, [shifts, summary.jobs, summary.shiftCalcById, activeFilterId]);
 
     const hasAnyShiftsAnywhere = shifts.some((s) => s.status !== 'cancelled');
     const totalVisibleCount = workedShifts.length + scheduledShifts.length;
@@ -293,7 +300,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = React.memo(
                 {isCancelled ? '$0.00' : formatCents(calc?.grossBeforeOtCents ?? 0n)}
               </p>
               <p className="text-xs" style={{ color: 'var(--lotus-ink-muted)' }}>
-                {isCancelled ? 'excluded' : shiftOtFootnote(job.overtimePolicy)}
+                {isCancelled ? 'excluded' : calc?.breakTimeNeeded ? 'Known subtotal · break time needed' : shiftOtFootnote(job.overtimePolicy)}
               </p>
             </div>
             <div className="flex items-center gap-1.5">
@@ -473,7 +480,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = React.memo(
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="lotus-hero-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold">
                   <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
-                  Gross pay (estimate)
+                  {needsWorkedBreak || needsWorkedPool ? 'Known gross subtotal' : 'Gross pay (estimate)'}
                 </span>
                 <span className="lotus-hero-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium">
                   <Clock className="h-3.5 w-3.5" aria-hidden="true" />
@@ -490,7 +497,8 @@ export const OverviewTab: React.FC<OverviewTabProps> = React.memo(
                     {formatCents(summary.combinedGrossCents)}
                   </p>
                   <p className="mt-1 text-xs sm:text-sm" style={{ color: 'var(--lotus-hero-sub)' }}>
-                    {summary.incomplete
+                    {needsWorkedPool ? 'Resolve the pooled employer’s overtime settings in Jobs to complete the estimate.' :
+                      needsWorkedBreak ? 'Add the flagged break time to complete this estimate.' : summary.incomplete
                       ? 'Incomplete estimate — one or more shift tags have no rule set yet.'
                       : 'All active pay rules applied. Tap any job below to see every line.'}
                   </p>
@@ -529,7 +537,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = React.memo(
                       className="lotus-hero-pill rounded-xl px-3.5 py-2 text-xs"
                       data-testid="scheduled-forecast-pill"
                     >
-                      <span>Scheduled forecast (separate): </span>
+                      <span>{incompleteForecast ? 'Known scheduled subtotal: ' : 'Scheduled forecast (separate): '}</span>
                       <strong className="tabular-nums text-sm">
                         +{formatCents(summary.combinedScheduledForecastCents)}
                       </strong>
@@ -541,7 +549,25 @@ export const OverviewTab: React.FC<OverviewTabProps> = React.memo(
           </section>
 
           {/* Incomplete / Missing Rule Warning Banner */}
-          {summary.incomplete && (
+          {poolIssues.length > 0 && (
+            <div role="alert" className="lotus-card p-4" data-testid="overtime-pool-banner">
+              <p className="font-bold">Overtime settings needed</p>
+              {poolIssues.map(message => <p key={message} className="mt-1 text-sm">{message}</p>)}
+            </div>
+          )}
+          {breakIds.size > 0 && (
+            <div role="alert" className="lotus-card p-4" data-testid="break-time-banner">
+              <p className="font-bold">Break time needed</p>
+              <p className="mt-1 text-sm">Edit the shift and add the time of each unpaid break.</p>
+              {shifts.filter(s => breakIds.has(s.id)).map(s => (
+                <button type="button" key={s.id} onClick={() => onEditShift(s)}
+                  className="lotus-btn-secondary touch-target mt-2 mr-2 px-3 text-sm">
+                  {jobsById.get(s.jobId)?.name} · {formatDateShort(s.date)} · {formatClock12h(s.startTime)}
+                </button>
+              ))}
+            </div>
+          )}
+          {summary.missingRuleCount > 0 && (
             <div
               role="alert"
               data-testid="incomplete-rule-banner"
@@ -728,7 +754,8 @@ export const OverviewTab: React.FC<OverviewTabProps> = React.memo(
                             color: 'var(--lotus-warning-ink)',
                           }}
                         >
-                          Incomplete ({js.missingRuleTags.join(', ')} unset)
+                          {js.overtimePoolConflict ? 'Known subtotal · overtime settings needed' :
+                            js.breakTimeNeededShiftIds.length ? 'Known subtotal · break time needed' : `Incomplete (${js.missingRuleTags.join(', ')} unset)`}
                         </span>
                       )}
                       {js.scheduledForecastCents > 0n && (

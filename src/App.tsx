@@ -21,6 +21,7 @@ import {
   getStateInfo,
   importAppStateJsonString,
   makeId,
+  overtimePoolConflicts,
   shiftYearMonth,
   type AppStateData,
   type Job,
@@ -511,6 +512,8 @@ export const App: React.FC = () => {
       const saved = persistUpdate((prev) => {
         const exists = prev.jobs.some((j) => j.id === job.id);
         const jobs = exists ? prev.jobs.map((j) => (j.id === job.id ? job : j)) : [...prev.jobs, job];
+        const conflict = overtimePoolConflicts(jobs).get(job.employerGroupId);
+        if (conflict) throw new Error(conflict);
         return { ...prev, jobs, isDemoData: false };
       });
       if (saved) showToast(`Saved ${job.name}.`);

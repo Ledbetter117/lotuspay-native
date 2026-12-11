@@ -1,0 +1,10 @@
+.build/
+.build-*/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+*.xcresult
+*.xcarchive
+*.ipa
+/Packages/PayCore/Info.plist
+.DS_Store

@@ -37,6 +37,26 @@ export function comparePaycheck(input: ComparePaycheckInput): PaycheckComparison
   const jobSummary = summary.jobs.find((j) => j.jobId === input.job.id);
   const netNotEnabled = input.amountType === 'net' && !input.netProfile?.enabled;
 
+  if (jobSummary?.overtimePoolConflict && jobSummary.paidMinutes > 0n) {
+    return {
+      jobId: input.job.id, jobName: input.job.name, periodStart: input.periodStart, periodEnd: input.periodEnd,
+      amountType: input.amountType, actualCents: input.actualCents, expectedCents: null, differenceCents: null,
+      knownGrossCents: jobSummary.grossCents, incompleteExpected: true,
+      summaryText: `Overtime settings needed. ${jobSummary.overtimePoolConflict}`, likelyCauses: [],
+    };
+  }
+  if (jobSummary?.breakTimeNeededShiftIds.length) {
+    const ids = new Set(jobSummary.breakTimeNeededShiftIds);
+    const dates = [...new Set(input.allShifts.filter(s => ids.has(s.id)).map(s => `${s.date} ${s.startTime}`))].join(', ');
+    return {
+      jobId: input.job.id, jobName: input.job.name, periodStart: input.periodStart, periodEnd: input.periodEnd,
+      amountType: input.amountType, actualCents: input.actualCents, expectedCents: null, differenceCents: null,
+      knownGrossCents: jobSummary.grossCents, incompleteExpected: true,
+      summaryText: `Break time needed for ${dates}. Edit the shift in Overview and add the unpaid break time to compare your paycheck.`,
+      likelyCauses: [],
+    };
+  }
+
   if (netNotEnabled) {
     return {
       jobId: input.job.id,
@@ -44,9 +64,9 @@ export function comparePaycheck(input: ComparePaycheckInput): PaycheckComparison
       periodStart: input.periodStart,
       periodEnd: input.periodEnd,
       amountType: 'net',
-      expectedCents: 0n,
+      expectedCents: null,
       actualCents: input.actualCents,
-      differenceCents: input.actualCents,
+      differenceCents: null,
       incompleteExpected: true,
       summaryText:
         'Optional take-home estimation is currently turned off. Enable Estimated Take-Home in Profile to compare Net vs. Net, or switch to Gross vs. Gross.',
@@ -85,8 +105,9 @@ export function comparePaycheck(input: ComparePaycheckInput): PaycheckComparison
       actualCents: input.actualCents,
       differenceCents: 0n,
       incompleteExpected,
-      summaryText:
-        'Your paycheck matches your expected estimate to the penny. Keep your pay stub for your records.',
+      summaryText: incompleteExpected
+        ? `Your paycheck matches the known subtotal. Set the missing ${jobSummary!.missingRuleTags.join(', ')} rule to finish this comparison.`
+        : 'Your paycheck matches your expected estimate to the penny. Keep your pay stub for your records.',
       likelyCauses: [],
     };
   }

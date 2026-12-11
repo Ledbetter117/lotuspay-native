@@ -9,6 +9,7 @@ import {
   getStateInfo,
   makeId,
   normalizeTagKey,
+  overtimePoolConflicts,
   parseDateYmd,
   parseDollarsToCents,
   parseMultiplierToBps,
@@ -549,10 +550,7 @@ export const JobsTab: React.FC<JobsTabProps> = ({
   if (editingJob) {
     const stateInfo = getStateInfo(editingJob.state);
     const defaultStateInfo = getStateInfo(defaultState);
-    // Include ALL other jobs (even archived if currently sharing group!) so employer pooling state is never hidden (CS-05)
-    const otherEmployers = jobs.filter(
-      (j) => j.id !== editingJob.id && (!j.archived || j.employerGroupId === editingJob.employerGroupId)
-    );
+    const otherEmployers = jobs.filter(j => j.id !== editingJob.id);
     const showAnchor =
       editingJob.payPeriodCadence === 'weekly' ||
       editingJob.payPeriodCadence === 'biweekly' ||
@@ -925,13 +923,14 @@ export const JobsTab: React.FC<JobsTabProps> = ({
                 const matchedOther = otherEmployers.find(
                   (o) => o.employerGroupId === editingJob.employerGroupId
                 );
-                const selectVal = matchedOther ? matchedOther.employerGroupId : '__SEPARATE__';
                 const uniqueOtherGroups = new Map<string, Job>();
                 for (const o of otherEmployers) {
                   if (!uniqueOtherGroups.has(o.employerGroupId)) {
                     uniqueOtherGroups.set(o.employerGroupId, o);
                   }
                 }
+                const separateValue = uniqueOtherGroups.has('__SEPARATE__') ? '' : '__SEPARATE__';
+                const selectVal = matchedOther ? matchedOther.employerGroupId : separateValue;
                 return (
                   <select
                     id="job-emp-group"
@@ -939,31 +938,16 @@ export const JobsTab: React.FC<JobsTabProps> = ({
                     value={selectVal}
                     onChange={(e) => {
                       const val = e.target.value;
-                      if (val === '__SEPARATE__') {
-                        setEditingJob({ ...editingJob, employerGroupId: `emp-${editingJob.id}` });
-                      } else {
-                        // Sync workweekStartDay, overtimePolicy, & anchor from paired employer so OT always pools! (CS-09)
-                        const target = uniqueOtherGroups.get(val);
-                        setEditingJob({
-                          ...editingJob,
-                          employerGroupId: val,
-                          workweekStartDay: target?.workweekStartDay ?? editingJob.workweekStartDay,
-                          overtimePolicy: target?.overtimePolicy ?? editingJob.overtimePolicy,
-                          payPeriodAnchorDate:
-                            target?.overtimePolicy === 'healthcare_8_80'
-                              ? target.payPeriodAnchorDate
-                              : editingJob.payPeriodAnchorDate,
-                        });
-                      }
+                      setEditingJob({ ...editingJob, employerGroupId: val === separateValue ? makeId('emp') : val });
                     }}
                     className="lotus-input mt-1"
                   >
-                    <option value="__SEPARATE__">
+                    <option value={separateValue}>
                       Separate employer (never pools OT with other jobs)
                     </option>
                     {[...uniqueOtherGroups.entries()].map(([grpId, other]) => (
                       <option key={grpId} value={grpId}>
-                        Same employer as {other.name} (pools weekly OT)
+                        Same employer as {other.name}{other.archived ? ' (archived)' : ''} (pooled overtime)
                       </option>
                     ))}
                   </select>
@@ -1468,6 +1452,7 @@ export const JobsTab: React.FC<JobsTabProps> = ({
     );
   }
 
+  const poolConflicts = overtimePoolConflicts(jobs);
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1528,6 +1513,7 @@ export const JobsTab: React.FC<JobsTabProps> = ({
                   </div>
                 </div>
 
+                {poolConflicts.has(job.employerGroupId) && <p className="mt-2 text-sm font-semibold">{poolConflicts.get(job.employerGroupId)}</p>}
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   {job.payRules.length === 0 ? (
                     <span className="text-xs" style={{ color: 'var(--lotus-ink-muted)' }}>
@@ -1594,6 +1580,8 @@ export const JobsTab: React.FC<JobsTabProps> = ({
               <span>
                 <strong>{job.name}</strong> · {job.employer}
               </span>
+              <button type="button" className="lotus-btn-secondary px-3 py-1.5 text-xs"
+                aria-label={`Edit archived ${job.name}`} onClick={() => openEditor(job)}>Edit</button>
               <button
                 type="button"
                 onClick={() => onToggleArchiveJob(job.id)}

@@ -1,0 +1,456 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+
+	};
+	objectVersion = 56;
+	objects = {
+		000000000000000000000001 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = LotusPayApp.swift;
+			sourceTree = "<group>";
+		};
+		000000000000000000000002 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = OverviewView.swift;
+			sourceTree = "<group>";
+		};
+		000000000000000000000003 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = JobEditor.swift;
+			sourceTree = "<group>";
+		};
+		000000000000000000000004 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = ShiftEditor.swift;
+			sourceTree = "<group>";
+		};
+		000000000000000000000005 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = PaychecksView.swift;
+			sourceTree = "<group>";
+		};
+		000000000000000000000006 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = ProfileView.swift;
+			sourceTree = "<group>";
+		};
+		000000000000000000000007 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = OfflineEntryTests.swift;
+			sourceTree = "<group>";
+		};
+		000000000000000000000008 = {
+			isa = PBXFileReference;
+			lastKnownFileType = folder.assetcatalog;
+			path = Assets.xcassets;
+			sourceTree = "<group>";
+		};
+		000000000000000000000009 = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.xml;
+			path = PrivacyInfo.xcprivacy;
+			sourceTree = "<group>";
+		};
+		00000000000000000000000A = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = LotusPay.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		00000000000000000000000B = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.cfbundle;
+			includeInIndex = 0;
+			path = LotusPayUITests.xctest;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		00000000000000000000000C = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000001,
+				000000000000000000000002,
+				000000000000000000000003,
+				000000000000000000000004,
+				000000000000000000000005,
+				000000000000000000000006,
+				000000000000000000000008,
+				000000000000000000000009,
+			);
+			path = LotusPayApp;
+			sourceTree = "<group>";
+		};
+		00000000000000000000000D = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000007,
+			);
+			path = LotusPayUITests;
+			sourceTree = "<group>";
+		};
+		00000000000000000000000E = {
+			isa = PBXGroup;
+			children = (
+				00000000000000000000000A,
+				00000000000000000000000B,
+			);
+			sourceTree = "<group>";
+			name = Products;
+		};
+		00000000000000000000000F = {
+			isa = PBXGroup;
+			children = (
+				00000000000000000000000C,
+				00000000000000000000000D,
+				00000000000000000000000E,
+			);
+			sourceTree = "<group>";
+		};
+		000000000000000000000010 = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = "Packages/PayCore";
+		};
+		000000000000000000000011 = {
+			isa = XCSwiftPackageProductDependency;
+			package = 000000000000000000000010;
+			productName = PayCore;
+		};
+		000000000000000000000012 = {
+			isa = PBXBuildFile;
+			productRef = 000000000000000000000011;
+		};
+		000000000000000000000013 = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = "Packages/LotusData";
+		};
+		000000000000000000000014 = {
+			isa = XCSwiftPackageProductDependency;
+			package = 000000000000000000000013;
+			productName = LotusData;
+		};
+		000000000000000000000015 = {
+			isa = PBXBuildFile;
+			productRef = 000000000000000000000014;
+		};
+		000000000000000000000016 = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = "Packages/LotusReports";
+		};
+		000000000000000000000017 = {
+			isa = XCSwiftPackageProductDependency;
+			package = 000000000000000000000016;
+			productName = LotusReports;
+		};
+		000000000000000000000018 = {
+			isa = PBXBuildFile;
+			productRef = 000000000000000000000017;
+		};
+		000000000000000000000019 = {
+			isa = PBXBuildFile;
+			fileRef = 000000000000000000000001;
+		};
+		00000000000000000000001A = {
+			isa = PBXBuildFile;
+			fileRef = 000000000000000000000002;
+		};
+		00000000000000000000001B = {
+			isa = PBXBuildFile;
+			fileRef = 000000000000000000000003;
+		};
+		00000000000000000000001C = {
+			isa = PBXBuildFile;
+			fileRef = 000000000000000000000004;
+		};
+		00000000000000000000001D = {
+			isa = PBXBuildFile;
+			fileRef = 000000000000000000000005;
+		};
+		00000000000000000000001E = {
+			isa = PBXBuildFile;
+			fileRef = 000000000000000000000006;
+		};
+		00000000000000000000001F = {
+			isa = PBXBuildFile;
+			fileRef = 000000000000000000000008;
+		};
+		000000000000000000000020 = {
+			isa = PBXBuildFile;
+			fileRef = 000000000000000000000009;
+		};
+		000000000000000000000021 = {
+			isa = PBXBuildFile;
+			fileRef = 000000000000000000000007;
+		};
+		000000000000000000000022 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				000000000000000000000019,
+				00000000000000000000001A,
+				00000000000000000000001B,
+				00000000000000000000001C,
+				00000000000000000000001D,
+				00000000000000000000001E,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		000000000000000000000023 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				00000000000000000000001F,
+				000000000000000000000020,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		000000000000000000000024 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				000000000000000000000012,
+				000000000000000000000015,
+				000000000000000000000018,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		000000000000000000000025 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				000000000000000000000021,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		000000000000000000000026 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		000000000000000000000027 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		000000000000000000000028 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				LOTUSPAY_BUNDLE_ID = local.lotuspay.iphone;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+			};
+			name = Debug;
+		};
+		000000000000000000000029 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				LOTUSPAY_BUNDLE_ID = local.lotuspay.iphone;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		00000000000000000000002A = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				000000000000000000000028,
+				000000000000000000000029,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		00000000000000000000002B = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = LotusPay;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.finance";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				MARKETING_VERSION = 1.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(LOTUSPAY_BUNDLE_ID)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTS_MACCATALYST = NO;
+			};
+			name = Debug;
+		};
+		00000000000000000000002C = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = LotusPay;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.finance";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				MARKETING_VERSION = 1.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(LOTUSPAY_BUNDLE_ID)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTS_MACCATALYST = NO;
+			};
+			name = Release;
+		};
+		00000000000000000000002D = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				00000000000000000000002B,
+				00000000000000000000002C,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		00000000000000000000002E = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(LOTUSPAY_BUNDLE_ID).uitests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = LotusPay;
+			};
+			name = Debug;
+		};
+		00000000000000000000002F = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(LOTUSPAY_BUNDLE_ID).uitests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = LotusPay;
+			};
+			name = Release;
+		};
+		000000000000000000000030 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				00000000000000000000002E,
+				00000000000000000000002F,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		000000000000000000000031 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 00000000000000000000002D;
+			buildPhases = (
+				000000000000000000000022,
+				000000000000000000000024,
+				000000000000000000000023,
+			);
+			buildRules = ();
+			dependencies = ();
+			name = LotusPay;
+			packageProductDependencies = (
+				000000000000000000000011,
+				000000000000000000000014,
+				000000000000000000000017,
+			);
+			productName = LotusPay;
+			productReference = 00000000000000000000000A;
+			productType = "com.apple.product-type.application";
+		};
+		000000000000000000000033 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 000000000000000000000032;
+			proxyType = 1;
+			remoteGlobalIDString = 000000000000000000000031;
+			remoteInfo = LotusPay;
+		};
+		000000000000000000000034 = {
+			isa = PBXTargetDependency;
+			target = 000000000000000000000031;
+			targetProxy = 000000000000000000000033;
+		};
+		000000000000000000000035 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 000000000000000000000030;
+			buildPhases = (
+				000000000000000000000025,
+				000000000000000000000027,
+				000000000000000000000026,
+			);
+			buildRules = ();
+			dependencies = (
+				000000000000000000000034,
+			);
+			name = LotusPayUITests;
+			productName = LotusPayUITests;
+			productReference = 00000000000000000000000B;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		000000000000000000000032 = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastSwiftUpdateCheck = 1600;
+				TargetAttributes = {
+					000000000000000000000031 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+					000000000000000000000035 = {
+						CreatedOnToolsVersion = 16.0;
+						TestTargetID = 000000000000000000000031;
+					};
+				};
+			};
+			buildConfigurationList = 00000000000000000000002A;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 00000000000000000000000F;
+			packageReferences = (
+				000000000000000000000010,
+				000000000000000000000013,
+				000000000000000000000016,
+			);
+			productRefGroup = 00000000000000000000000E;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				000000000000000000000031,
+				000000000000000000000035,
+			);
+		};
+	};
+	rootObject = 000000000000000000000032;
+}

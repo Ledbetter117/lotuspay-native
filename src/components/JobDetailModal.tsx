@@ -82,7 +82,7 @@ export const JobDetailModal: React.FC<JobDetailModalProps> = ({
         <div className="lotus-card-muted mt-4 grid grid-cols-2 gap-3 p-4">
           <div>
             <p className="text-xs font-medium" style={{ color: 'var(--lotus-ink-muted)' }}>
-              Gross pay (estimate)
+              {jobSummary.breakTimeNeededShiftIds.length || (jobSummary.overtimePoolConflict && jobSummary.paidMinutes > 0n) ? 'Known gross subtotal' : 'Gross pay (estimate)'}
             </p>
             <p
               className="font-display tabular-nums mt-0.5 text-2xl font-extrabold"
@@ -92,7 +92,7 @@ export const JobDetailModal: React.FC<JobDetailModalProps> = ({
             </p>
             {jobSummary.scheduledForecastCents > 0n && (
               <p className="mt-1 text-xs font-semibold" style={{ color: 'var(--lotus-secondary)' }}>
-                +{formatCents(jobSummary.scheduledForecastCents)} scheduled forecast
+                +{formatCents(jobSummary.scheduledForecastCents)} {jobSummary.forecastBreakTimeNeededShiftIds.length || jobSummary.overtimePoolConflict ? 'known scheduled subtotal' : 'scheduled forecast'}
               </p>
             )}
           </div>
@@ -129,7 +129,19 @@ export const JobDetailModal: React.FC<JobDetailModalProps> = ({
         )}
 
         {/* Incomplete Rule Callout */}
-        {jobSummary.incomplete && (
+        {jobSummary.overtimePoolConflict && (
+          <div role="alert" className="lotus-card-muted mt-4 p-3 text-sm">
+            <p>{jobSummary.overtimePoolConflict}</p>
+            <button type="button" className="lotus-btn-secondary touch-target mt-2 px-3 text-xs"
+              onClick={() => { onClose(); onEditJobRules(jobSummary.jobId); }}>Edit overtime settings</button>
+          </div>
+        )}
+        {(jobSummary.breakTimeNeededShiftIds.length > 0 || jobSummary.forecastBreakTimeNeededShiftIds.length > 0) && (
+          <p role="alert" className="lotus-card-muted mt-4 p-3 text-sm">
+            Break time needed. Open the flagged shift in Overview and add its unpaid break time.
+          </p>
+        )}
+        {jobSummary.missingRuleTags.length > 0 && (
           <div
             role="alert"
             className="mt-4 flex items-start justify-between gap-3 rounded-2xl border p-3.5"

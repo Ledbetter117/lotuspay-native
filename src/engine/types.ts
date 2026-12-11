@@ -91,6 +91,8 @@ export interface Shift {
   startTime: string; // HH:MM
   endTime: string; // HH:MM (<= startTime rolls over to next calendar day)
   unpaidBreakMinutes: number;
+  /** Actual unpaid intervals in elapsed minutes from shift start, including explicit DST adjustments. */
+  timedBreaks?: { offsetMinutes: number; minutes: number }[];
   tags: ShiftTag[];
   status: ShiftStatus;
   /** Optional explicit DST delta in minutes (e.g., -60 spring-forward, +60 fall-back) */
@@ -124,6 +126,7 @@ export interface ShiftCalculation {
   baseRateCents: bigint;
   grossBeforeOtCents: bigint;
   incomplete: boolean;
+  breakTimeNeeded?: boolean;
   missingRuleTags: string[];
   components: PayComponentLine[];
 }
@@ -136,13 +139,16 @@ export interface JobPeriodSummary {
   role: string;
   colorHex: string;
   paidMinutes: bigint;
-  regularMinutes: bigint;
+  regularMinutes: bigint | null;
   overtimeMinutes: bigint;
   grossCents: bigint;
   scheduledForecastCents: bigint;
   scheduledMinutes: bigint;
   incomplete: boolean;
   missingRuleTags: string[];
+  breakTimeNeededShiftIds: string[];
+  forecastBreakTimeNeededShiftIds: string[];
+  overtimePoolConflict?: string;
   components: PayComponentLine[];
   shiftCalculations: ShiftCalculation[];
   estimatedNetCents: bigint | null;
@@ -236,17 +242,18 @@ export interface PaycheckComparison {
   periodStart: string;
   periodEnd: string;
   amountType: 'gross' | 'net';
-  expectedCents: bigint;
+  expectedCents: bigint | null;
+  knownGrossCents?: bigint;
   actualCents: bigint;
   /** actualCents - expectedCents (negative means paycheck is lower than expected) */
-  differenceCents: bigint;
+  differenceCents: bigint | null;
   incompleteExpected: boolean;
   summaryText: string;
   likelyCauses: DiscrepancyCause[];
 }
 
 export interface AppStateData {
-  schemaVersion: 1;
+  schemaVersion: 1 | 2;
   revision?: number;
   theme: ThemeId;
   defaultState: string; // "IA"

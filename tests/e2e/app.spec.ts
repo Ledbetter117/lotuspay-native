@@ -2,9 +2,80 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { createDemoState, exportAppStateJsonString, type Shift } from '../../src/engine';
 
 const SHOTS_DIR = join(process.cwd(), 'test-results', 'shots');
 mkdirSync(SHOTS_DIR, { recursive: true });
+
+test('a conflicting imported overtime pool stays incomplete until an explicit employer setting resolves it', async ({ page }, testInfo) => {
+  const state = createDemoState();
+  const b = { ...state.jobs[0]!, id: 'policy-b', name: 'Weekend nursing', payRules: [] };
+  const a = { ...b, id: 'policy-a', name: 'Archived nursing', archived: true, overtimePolicy: 'none' as const };
+  const shifts: Shift[] = ['16', '17', '18', '19', '20'].map(day => ({
+    id: 's-' + day, jobId: b.id, date: '2026-11-' + day, startTime: '08:00', endTime: '18:00',
+    unpaidBreakMinutes: 0, tags: [], status: 'worked',
+  }));
+  const isMobile = testInfo.project.name.includes('phone');
+  await page.goto('/');
+  await navigateTab(page, 'profile', isMobile);
+  await page.getByTestId('import-backup-input').setInputFiles({ name: 'pool.json', mimeType: 'application/json',
+    buffer: Buffer.from(exportAppStateJsonString({ ...state, jobs: [a, b], shifts, paychecks: [] })) });
+  await navigateTab(page, 'overview', isMobile);
+  await expect(page.getByTestId('combined-gross-total')).toHaveText('$2,000.00');
+  await expect(page.getByTestId('overtime-pool-banner')).toContainText('Conflicting overtime policy');
+  await page.getByTestId('job-card-policy-b').click();
+  await page.getByRole('button', { name: 'Edit overtime settings' }).click();
+  await page.getByTestId('save-job-btn').click();
+  await expect(page.getByRole('alert')).toContainText('Separate employer');
+  await page.getByTestId('job-employer-group-select').selectOption('__SEPARATE__');
+  await page.getByTestId('save-job-btn').click();
+  await navigateTab(page, 'overview', isMobile);
+  await expect(page.getByTestId('combined-gross-total')).toHaveText('$2,200.00');
+  await expect(page.getByTestId('overtime-pool-banner')).toHaveCount(0);
+  await navigateTab(page, 'jobs', isMobile);
+  await page.getByTestId('edit-job-btn-policy-b').click();
+  await page.getByTestId('job-employer-group-select').selectOption(a.employerGroupId);
+  await expect(page.locator('#job-ot')).toHaveValue('flsa_40');
+  await page.getByTestId('save-job-btn').click();
+  await expect(page.getByRole('alert')).toContainText('Conflicting overtime policy');
+  await page.locator('#job-ot').selectOption('none');
+  await page.getByTestId('save-job-btn').click();
+  await navigateTab(page, 'overview', isMobile);
+  await expect(page.getByTestId('combined-gross-total')).toHaveText('$2,000.00');
+  await expect(page.getByTestId('overtime-pool-banner')).toHaveCount(0);
+});
+
+test('a nurse can resolve a boundary break, edit it and reopen the correct amount offline', async ({ page, context }, testInfo) => {
+  const state = createDemoState();
+  const job = { ...state.jobs[0]!, payRules: [] };
+  const shift = (date: string, startTime: string, endTime: string, unpaidBreakMinutes = 0): Shift =>
+    ({ id: date, jobId: job.id, date, startTime, endTime, unpaidBreakMinutes, status: 'worked', tags: [] });
+  const shifts = ['16', '17', '18', '19'].map(d => shift('2026-11-' + d, '08:00', '18:00'));
+  shifts.push(shift('2026-11-22', '20:00', '08:00', 30));
+  const isMobile = testInfo.project.name.includes('phone');
+  await page.goto('/');
+  await navigateTab(page, 'profile', isMobile);
+  await page.getByTestId('import-backup-input').setInputFiles({ name: 'boundary.json', mimeType: 'application/json',
+    buffer: Buffer.from(exportAppStateJsonString({ ...state, jobs: [job], shifts, paychecks: [] })) });
+  await navigateTab(page, 'overview', isMobile);
+  await page.getByRole('tab', { name: 'Earned / Mo' }).click();
+  await expect(page.getByTestId('combined-gross-total')).toHaveText('$2,060.00');
+  await page.getByTestId('break-time-banner').getByRole('button').click();
+  await page.getByRole('button', { name: 'Add break time' }).click();
+  await page.getByLabel('Break start', { exact: true }).fill('22:00');
+  await page.getByTestId('save-shift-btn').click();
+  await expect(page.getByTestId('combined-gross-total')).toHaveText('$2,130.00');
+  await expect(page.getByTestId('break-time-banner')).toHaveCount(0);
+  await page.getByTestId('shift-row-2026-11-22').getByRole('button', { name: /Edit shift/ }).click();
+  await page.getByLabel('Break start', { exact: true }).fill('02:00');
+  await page.getByTestId('save-shift-btn').click();
+  await expect(page.getByTestId('combined-gross-total')).toHaveText('$2,140.00');
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await context.setOffline(true);
+  await page.reload();
+  await page.getByRole('tab', { name: 'Earned / Mo' }).click();
+  await expect(page.getByTestId('combined-gross-total')).toHaveText('$2,140.00');
+});
 
 async function navigateTab(page: Page, tab: 'overview' | 'jobs' | 'check' | 'profile', isMobile: boolean) {
   const testId = isMobile ? `nav-mobile-${tab}` : `nav-desktop-${tab}`;

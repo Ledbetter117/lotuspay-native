@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "revision": 7,
+  "exportedAt": "2026-12-01T12:34:56.000Z",
+  "theme": "jade-pond",
+  "defaultState": "IA",
+  "isDemoData": false,
+  "jobs": [
+    {
+      "id": "legacy-job-A",
+      "name": "Synthetic unit",
+      "employer": "Synthetic hospital",
+      "employerGroupId": "employer A",
+      "facility": "A",
+      "role": "RN",
+      "employmentType": "PRN",
+      "colorSwatchId": "pond-jade",
+      "colorHex": "#0F766E",
+      "state": "IA",
+      "rateHistory": [
+        {
+          "effectiveDate": "2026-01-01",
+          "baseRate": "40.00",
+          "note": "Recorded rate"
+        }
+      ],
+      "payPeriodCadence": "weekly",
+      "payPeriodAnchorDate": "2026-11-16",
+      "paydayOffsetDays": 5,
+      "workweekStartDay": 1,
+      "overtimePolicy": "flsa_40",
+      "breakWindowPolicy": "non_window_first",
+      "payRules": [],
+      "archived": false
+    }
+  ],
+  "shifts": [
+    {
+      "id": "shift-16",
+      "jobId": "legacy-job-A",
+      "date": "2026-11-16",
+      "startTime": "08:00",
+      "endTime": "18:00",
+      "unpaidBreakMinutes": 0,
+      "tags": [],
+      "status": "worked"
+    },
+    {
+      "id": "shift-17",
+      "jobId": "legacy-job-A",
+      "date": "2026-11-17",
+      "startTime": "08:00",
+      "endTime": "18:00",
+      "unpaidBreakMinutes": 0,
+      "tags": [],
+      "status": "worked"
+    },
+    {
+      "id": "shift-18",
+      "jobId": "legacy-job-A",
+      "date": "2026-11-18",
+      "startTime": "08:00",
+      "endTime": "18:00",
+      "unpaidBreakMinutes": 0,
+      "tags": [],
+      "status": "worked"
+    },
+    {
+      "id": "shift-19",
+      "jobId": "legacy-job-A",
+      "date": "2026-11-19",
+      "startTime": "08:00",
+      "endTime": "18:00",
+      "unpaidBreakMinutes": 0,
+      "tags": [],
+      "status": "worked"
+    },
+    {
+      "id": "legacy-overnight",
+      "jobId": "legacy-job-A",
+      "date": "2026-11-22",
+      "startTime": "20:00",
+      "endTime": "08:00",
+      "unpaidBreakMinutes": 0,
+      "tags": [],
+      "status": "worked",
+      "notes": "One editable overnight entry ☾"
+    }
+  ],
+  "paychecks": [
+    {
+      "id": "stub 1",
+      "jobId": "legacy-job-A",
+      "periodStart": "2026-11-16",
+      "periodEnd": "2026-11-29",
+      "payday": "2026-12-04",
+      "amountType": "gross",
+      "actualAmount": "2100.00",
+      "notes": "Synthetic stub amount entered independently.",
+      "createdAt": "2026-12-04T20:00:00Z"
+    }
+  ],
+  "netProfile": {
+    "enabled": true,
+    "filingStatus": "single",
+    "federalWithholdingBps": 1200,
+    "stateWithholdingBps": 380,
+    "includeFica": true,
+    "perJobDeductions": {
+      "legacy-job-A": {
+        "preTaxRetirementBps": 180,
+        "preTaxFixedPerPeriod": "0002.50",
+        "postTaxFixedPerPeriod": "1.00"
+      }
+    }
+  }
+}

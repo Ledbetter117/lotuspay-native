@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<model type="com.apple.IDECoreDataModeler.DataModel" documentVersion="1.0" minimumToolsVersion="Automatic" sourceLanguage="Swift" userDefinedModelVersionIdentifier="LotusPay.1">
+    <entity name="LedgerSettings" representedClassName="NSManagedObject" syncable="NO">
+        <attribute name="ownerID" attributeType="String"/>
+        <attribute name="rowKey" attributeType="String"/>
+        <attribute name="position" attributeType="Integer 64" usesScalarValueType="YES"/>
+        <attribute name="exportedAt" optional="YES" attributeType="String"/>
+        <attribute name="theme" optional="YES" attributeType="String"/>
+        <attribute name="defaultState" optional="YES" attributeType="String"/>
+        <attribute name="revision" optional="YES" attributeType="Integer 64" usesScalarValueType="YES"/>
+        <attribute name="isDemoData" optional="YES" attributeType="Boolean" usesScalarValueType="YES"/>
+        <uniquenessConstraints><uniquenessConstraint><constraint value="ownerID"/><constraint value="rowKey"/></uniquenessConstraint></uniquenessConstraints>
+    </entity>
+    <entity name="NetProfile" representedClassName="NSManagedObject" syncable="NO">
+        <attribute name="ownerID" attributeType="String"/>
+        <attribute name="rowKey" attributeType="String"/>
+        <attribute name="position" attributeType="Integer 64" usesScalarValueType="YES"/>
+        <attribute name="filingStatus" optional="YES" attributeType="String"/>
+        <attribute name="federalWithholdingBps" optional="YES" attributeType="Integer 64" usesScalarValueType="YES"/>
+        <attribute name="stateWithholdingBps" optional="YES" attributeType="Integer 64" usesScalarValueType="YES"/>
+        <attribute name="enabled" optional="YES" attributeType="Boolean" usesScalarValueType="YES"/>
+        <attribute name="includeFica" optional="YES" attributeType="Boolean" usesScalarValueType="YES"/>
+        <uniquenessConstraints><uniquenessConstraint><constraint value="ownerID"/><constraint value="rowKey"/></uniquenessConstraint></uniquenessConstraints>
+    </entity>
+    <entity name="Deduction" representedClassName="NSManagedObject" syncable="NO">
+        <attribute name="ownerID" attributeType="String"/>
+        <attribute name="rowKey" attributeType="String"/>
+        <attribute name="position" attributeType="Integer 64" usesScalarValueType="YES"/>
+        <attribute name="preTaxFixedPerPeriod" optional="YES" attributeType="String"/>
+        <attribute name="postTaxFixedPerPeriod" optional="YES" attributeType="String"/>
+        <attribute name="preTaxRetirementBps" optional="YES" attributeType="Integer 64" usesScalarValueType="YES"/>
+        <uniquenessConstraints><uniquenessConstraint><constraint value="ownerID"/><constraint value="rowKey"/></uniquenessConstraint></uniquenessConstraints>
+    </entity>
+    <entity name="Job" representedClassName="NSManagedObject" syncable="NO">
+        <attribute name="ownerID" attributeType="String"/>
+        <attribute name="rowKey" attributeType="String"/>
+        <attribute name="position" attributeType="Integer 64" usesScalarValueType="YES"/>
+        <attribute name="id" optional="YES" attributeType="String"/>
+        <attribute name="name" optional="YES" attributeType="String"/>
+        <attribute name="employer" optional="YES" attributeType="String"/>
+        <attribute name="employerGroupId" optional="YES" attributeType="String"/>
+        <attribute name="facility" optional="YES" attributeType="String"/>
+        <attribute name="role" optional="YES" attributeType="String"/>
+        <attribute name="employmentType" optional="YES" attributeType="String"/>
+        <attribute name="colorSwatchId" optional="YES" attributeType="String"/>
+        <attribute name="colorHex" optional="YES" attributeType="String"/>
+        <attribute name="state" optional="YES" attributeType="String"/>
+        <attribute name="payPeriodCadence" optional="YES" attributeType="String"/>
+        <attribute name="payPeriodAnchorDate" optional="YES" attributeType="String"/>
+        <attribute name="overtimePolicy" optional="YES" attributeType="String"/>
+        <attribute name="breakWindowPolicy" optional="YES" attributeType="String"/>
+        <attribute name="paydayOffsetDays" optional="YES" attributeType="Integer 64" usesScalarValueType="YES"/>
+        <attribute name="workweekStartDay" optional="YES" attributeType="Integer 64" usesScalarValueType="YES"/>
+        <attribute name="archived" optional="YES" attributeType="Boolean" usesScalarValueType="YES"/>
+        <uniquenessConstraints><uniquenessConstraint><constraint value="ownerID"/><constraint value="rowKey"/></uniquenessConstraint></uniquenessConstraints>
+    </entity>
+    <entity name="Rate" representedClassName="NSManagedObject" syncable="NO">
+        <attribute name="ownerID" attributeType="String"/>
+        <attribute name="rowKey" attributeType="String"/>
+        <attribute name="position" attributeType="Integer 64" usesScalarValueType="YES"/>
+        <attribute name="effectiveDate" optional="YES" attributeType="String"/>
+        <attribute name="baseRate" optional="YES" attributeType="String"/>
+        <attribute name="note" optional="YES" attributeType="String"/>
+        <uniquenessConstraints><uniquenessConstraint><constraint value="ownerID"/><constraint value="rowKey"/></uniquenessConstraint></uniquenessConstraints>
+    </entity>
+    <entity name="PayRule" representedClassName="NSManagedObject" syncable="NO">
+        <attribute name="ownerID" attributeType="String"/>
+        <attribute name="rowKey" attributeType="String"/>
+        <attribute name="position" attributeType="Integer 64" usesScalarValueType="YES"/>
+        <attribute name="id" optional="YES" attributeType="String"/>
+        <attribute name="name" optional="YES" attributeType="String"/>
+        <attribute name="kind" optional="YES" attributeType="String"/>
+        <attribute name="tagKey" optional="YES" attributeType="String"/>
+        <attribute name="ratePerHour" optional="YES" attributeType="String"/>
+        <attribute name="multiplier" optional="YES" attributeType="String"/>
+        <attribute name="flatAmount" optional="YES" attributeType="String"/>
+        <attribute name="windowMode" optional="YES" attributeType="String"/>
+        <attribute name="stacking" optional="YES" attributeType="String"/>
+        <attribute name="exclusionGroup" optional="YES" attributeType="String"/>
+        <attribute name="effectiveDate" optional="YES" attributeType="String"/>
+        <attribute name="sourceNote" optional="YES" attributeType="String"/>
+        <attribute name="windowStartMin" optional="YES" attributeType="Integer 64" usesScalarValueType="YES"/>
+        <attribute name="windowEndMin" optional="YES" attributeType="Integer 64" usesScalarValueType="YES"/>
+        <attribute name="spanStartDay" optional="YES" attributeType="Integer 64" usesScalarValueType="YES"/>
+        <attribute name="spanEndDay" optional="YES" attributeType="Integer 64" usesScalarValueType="YES"/>
+        <attribute name="includeInRegularRate" optional="YES" attributeType="Boolean" usesScalarValueType="YES"/>
+        <attribute name="daysOfWeek" optional="YES" attributeType="Binary"/>
+        <attribute name="holidayDates" optional="YES" attributeType="Binary"/>
+        <uniquenessConstraints><uniquenessConstraint><constraint value="ownerID"/><constraint value="rowKey"/></uniquenessConstraint></uniquenessConstraints>
+    </entity>
+    <entity name="Shift" representedClassName="NSManagedObject" syncable="NO">
+        <attribute name="ownerID" attributeType="String"/>
+        <attribute name="rowKey" attributeType="String"/>
+        <attribute name="position" attributeType="Integer 64" usesScalarValueType="YES"/>
+        <attribute name="id" optional="YES" attributeType="String"/>
+        <attribute name="jobId" optional="YES" attributeType="String"/>
+        <attribute name="date" optional="YES" attributeType="String"/>
+        <attribute name="startTime" optional="YES" attributeType="String"/>
+        <attribute name="endTime" optional="YES" attributeType="String"/>
+        <attribute name="status" optional="YES" attributeType="String"/>
+        <attribute name="notes" optional="YES" attributeType="String"/>
+        <attribute name="unpaidBreakMinutes" optional="YES" attributeType="Integer 64" usesScalarValueType="YES"/>
+        <attribute name="dstAdjustmentMinutes" optional="YES" attributeType="Integer 64" usesScalarValueType="YES"/>
+        <uniquenessConstraints><uniquenessConstraint><constraint value="ownerID"/><constraint value="rowKey"/></uniquenessConstraint></uniquenessConstraints>
+    </entity>
+    <entity name="ShiftTag" representedClassName="NSManagedObject" syncable="NO">
+        <attribute name="ownerID" attributeType="String"/>
+        <attribute name="rowKey" attributeType="String"/>
+        <attribute name="position" attributeType="Integer 64" usesScalarValueType="YES"/>
+        <attribute name="tagKey" optional="YES" attributeType="String"/>
+        <attribute name="label" optional="YES" attributeType="String"/>
+        <attribute name="minutes" optional="YES" attributeType="Integer 64" usesScalarValueType="YES"/>
+        <uniquenessConstraints><uniquenessConstraint><constraint value="ownerID"/><constraint value="rowKey"/></uniquenessConstraint></uniquenessConstraints>
+    </entity>
+    <entity name="Paycheck" representedClassName="NSManagedObject" syncable="NO">
+        <attribute name="ownerID" attributeType="String"/>
+        <attribute name="rowKey" attributeType="String"/>
+        <attribute name="position" attributeType="Integer 64" usesScalarValueType="YES"/>
+        <attribute name="id" optional="YES" attributeType="String"/>
+        <attribute name="jobId" optional="YES" attributeType="String"/>
+        <attribute name="periodStart" optional="YES" attributeType="String"/>
+        <attribute name="periodEnd" optional="YES" attributeType="String"/>
+        <attribute name="payday" optional="YES" attributeType="String"/>
+        <attribute name="amountType" optional="YES" attributeType="String"/>
+        <attribute name="actualAmount" optional="YES" attributeType="String"/>
+        <attribute name="notes" optional="YES" attributeType="String"/>
+        <attribute name="createdAt" optional="YES" attributeType="String"/>
+        <uniquenessConstraints><uniquenessConstraint><constraint value="ownerID"/><constraint value="rowKey"/></uniquenessConstraint></uniquenessConstraints>
+    </entity>
+    <entity name="StoreControl" representedClassName="NSManagedObject" syncable="NO">
+        <attribute name="key" attributeType="String"/>
+        <attribute name="generation" attributeType="String"/>
+        <uniquenessConstraints><uniquenessConstraint><constraint value="key"/></uniquenessConstraint></uniquenessConstraints>
+    </entity>
+</model>

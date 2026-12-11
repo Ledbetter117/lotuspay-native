@@ -1,4 +1,6 @@
-# Packaging & Hosting LotusPay for Independent iPhone Use
+# Browser edition packaging history
+
+For the current native SwiftUI app, see [local iPhone installation](../ios/README.md). The material below describes the earlier web package.
 
 LotusPay is an isolated, zero-backend Progressive Web App (PWA). Every calculation, theme, and shift record lives inside the nurse's iPhone with zero server dependencies.
 

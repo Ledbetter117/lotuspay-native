@@ -4,12 +4,14 @@ import {
   calculateShift,
   FORBIDDEN_PROTO_KEYS,
   formatCents,
+  formatMinutesOfDay,
   formatMinutesAsHours,
   makeId,
   normalizeTagKey,
   parseDateYmd,
   parseHoursToMinutes,
   parseTimeToMinutes,
+  validateTimedBreaks,
   type Job,
   type Shift,
   type ShiftStatus,
@@ -64,6 +66,9 @@ export const ShiftModal: React.FC<ShiftModalProps> = ({
   const [startTime, setStartTime] = useState(initialShift?.startTime ?? '07:00');
   const [endTime, setEndTime] = useState(initialShift?.endTime ?? '19:00');
   const [breakText, setBreakText] = useState<string>(String(initialShift?.unpaidBreakMinutes ?? 0));
+  const [breakRows, setBreakRows] = useState(() => (initialShift?.timedBreaks ?? []).map(b => ({
+    offset: String(b.offsetMinutes), duration: String(b.minutes),
+  })));
   const [status, setStatus] = useState<ShiftStatus>(initialShift?.status ?? 'worked');
   const [dstAdjustmentMinutes, setDstAdjustmentMinutes] = useState<number>(
     initialShift?.dstAdjustmentMinutes ?? 0
@@ -155,6 +160,14 @@ export const ShiftModal: React.FC<ShiftModalProps> = ({
     return Math.min(480, Math.max(0, Math.round(n)));
   }, [breakText]);
 
+  const timedBreaks = useMemo(() => breakRows.length ? breakRows.map(row => ({
+    offsetMinutes: row.offset === '' ? NaN : Number(row.offset),
+    minutes: row.duration === '' ? NaN : Number(row.duration),
+  })) : undefined, [breakRows]);
+  const startMinute = /^([01]\d|2[0-3]):[0-5]\d$/.test(cleanStart) ? parseTimeToMinutes(cleanStart) : 0;
+  const setBreakRow = (index: number, field: 'offset' | 'duration', value: string) =>
+    setBreakRows(rows => rows.map((row, n) => n === index ? { ...row, [field]: value } : row));
+
   const builtTags: ShiftTag[] = useMemo(() => {
     return selectedTags.map((t) => {
       let mins: number | undefined;
@@ -179,6 +192,7 @@ export const ShiftModal: React.FC<ShiftModalProps> = ({
       startTime: cleanStart,
       endTime: cleanEnd,
       unpaidBreakMinutes: parsedBreakMinutes,
+      timedBreaks,
       tags: builtTags,
       status,
       dstAdjustmentMinutes: dstAdjustmentMinutes === 0 ? undefined : dstAdjustmentMinutes,
@@ -192,6 +206,7 @@ export const ShiftModal: React.FC<ShiftModalProps> = ({
       cleanStart,
       cleanEnd,
       parsedBreakMinutes,
+      timedBreaks,
       builtTags,
       status,
       dstAdjustmentMinutes,
@@ -257,6 +272,11 @@ export const ShiftModal: React.FC<ShiftModalProps> = ({
       return;
     }
 
+    const timingError = validateTimedBreaks(previewShift);
+    if (timingError) {
+      setError(timingError);
+      return;
+    }
     // Auto-include any pending custom tag typed without clicking '+' (CS-08 & S3-W2)
     let finalTagList = [...selectedTags];
     if (customTagInput.trim() !== '') {
@@ -298,6 +318,7 @@ export const ShiftModal: React.FC<ShiftModalProps> = ({
       startTime: cleanStart,
       endTime: cleanEnd,
       unpaidBreakMinutes: parsedBreakMinutes,
+      timedBreaks,
       tags: finalTags,
       status,
       dstAdjustmentMinutes: dstAdjustmentMinutes === 0 ? undefined : dstAdjustmentMinutes,
@@ -395,6 +416,7 @@ export const ShiftModal: React.FC<ShiftModalProps> = ({
                   setStartTime(p.start);
                   setEndTime(p.end);
                   setBreakText(String(p.brk));
+                  setBreakRows([]);
                 }}
                 className="lotus-btn-secondary px-3 py-1.5 text-xs"
               >
@@ -548,6 +570,38 @@ export const ShiftModal: React.FC<ShiftModalProps> = ({
               aria-label="Custom unpaid break minutes (0 to 480)"
             />
           </div>
+          {(parsedBreakMinutes > 0 || breakRows.length > 0) && (
+            <div className="mt-2 space-y-2">
+              {breakRows.map((row, index) => (
+                <div key={index} className="flex flex-wrap items-end gap-2">
+                  <label className="text-xs font-semibold">
+                    {dstAdjustmentMinutes ? 'Start (minutes after shift start)' : 'Break start'}
+                    {dstAdjustmentMinutes ? (
+                      <input className="lotus-input block w-28" type="number" min="0" step="1" required
+                        value={row.offset} onChange={e => setBreakRow(index, 'offset', e.target.value)} />
+                    ) : (
+                      <input className="lotus-input block" type="time" required
+                        value={row.offset === '' ? '' : formatMinutesOfDay(startMinute + Number(row.offset))}
+                        onChange={e => setBreakRow(index, 'offset', e.target.value
+                          ? String((parseTimeToMinutes(e.target.value) - startMinute + 1440) % 1440) : '')} />
+                    )}
+                  </label>
+                  <label className="text-xs font-semibold">Break duration (minutes)
+                    <input className="lotus-input block w-24" type="number" min="1" max="480" step="1" required
+                      value={row.duration} onChange={e => setBreakRow(index, 'duration', e.target.value)} />
+                  </label>
+                  <button type="button" className="lotus-btn-secondary touch-target px-3 py-1.5 text-xs"
+                    aria-label={`Remove timed break ${index + 1}`}
+                    onClick={() => setBreakRows(rows => rows.filter((_, n) => n !== index))}>Remove</button>
+                </div>
+              ))}
+              <button type="button" className="lotus-btn-secondary touch-target px-3 py-1.5 text-xs"
+                onClick={() => setBreakRows(rows => [...rows, { offset: '', duration: String(Math.max(0,
+                  parsedBreakMinutes - rows.reduce((v, row) => v + Number(row.duration), 0))) || '' }])}>
+                Add break time
+              </button>
+            </div>
+          )}
         </fieldset>
 
         {/* 5. Dynamic Job-Aware Shift Tags */}
@@ -722,7 +776,7 @@ export const ShiftModal: React.FC<ShiftModalProps> = ({
                   ? 'Forecast preview'
                   : status === 'cancelled'
                     ? 'Cancelled'
-                    : 'Live preview'}{' '}
+                    : 'Live preview'} before overtime{' '}
                 · {formatMinutesAsHours(livePreview.paidMinutes)} paid hrs
               </span>
               <strong className="font-display tabular-nums text-base" data-testid="shift-live-preview">
@@ -738,7 +792,8 @@ export const ShiftModal: React.FC<ShiftModalProps> = ({
                   .join(' + ')}
               </p>
             )}
-            {livePreview.incomplete && (
+            {livePreview.breakTimeNeeded && <p className="mt-2 text-xs font-semibold">Known subtotal. Add the break time to complete this estimate.</p>}
+            {livePreview.missingRuleTags.length > 0 && (
               <p
                 className="mt-2 flex items-center gap-1.5 font-semibold"
                 style={{ color: 'var(--lotus-warning-ink)' }}

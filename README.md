@@ -1,3 +1,7 @@
+## Native iPhone app
+
+Open [the local iPhone build and installation guide](ios/README.md) for the SwiftUI app, self-contained Swift packages, protected on-device ledger and device tests. The browser edition below supplies the original web app and its backup migration path.
+
 <div align="center">
   <img src="assets/lotus-icon.svg" alt="LotusPay icon" width="80" height="80" />
   <h1>LotusPay</h1>

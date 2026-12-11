@@ -5,7 +5,7 @@ import {
   parseMultiplierToBps,
   parseSignedDollarsToCents,
 } from './money';
-import { isWithinPayrollYearRange, parseTimeToMinutes } from './dates';
+import { isWithinPayrollYearRange, parseTimeToMinutes, validateTimedBreaks } from './dates';
 import type { AppStateData, Job, JobDeductionSettings, PayRule, PaycheckRecord } from './types';
 
 export const FORBIDDEN_PROTO_KEYS = new Set([
@@ -167,6 +167,12 @@ const shiftJsonSchema = z.object({
   startTime: startTimeSchema,
   endTime: endTimeSchema,
   unpaidBreakMinutes: z.number().int().min(0).max(480),
+  timedBreaks: z.array(z.object({
+    offsetMinutes: z.number().int().min(0).max(1559), minutes: z.number().int().min(1).max(480),
+  }).strict()).min(1).max(480).optional(),
+  timeZoneID: z.never().optional(),
+  startFold: z.never().optional(),
+  endFold: z.never().optional(),
   tags: z.array(shiftTagJsonSchema).max(20),
   status: z.enum(['worked', 'scheduled', 'cancelled']),
   dstAdjustmentMinutes: z.number().int().min(-120).max(120).optional(),
@@ -202,7 +208,10 @@ const netProfileJsonSchema = z.object({
 
 export const appStateJsonSchema = z
   .object({
-    schemaVersion: z.literal(1),
+    schemaVersion: z.union([z.literal(1), z.literal(2)]),
+    format: z.literal('lotuspay-web').optional(),
+    corrections: z.never().optional(),
+    historicalEstimates: z.never().optional(),
     revision: z.number().int().min(0).optional(),
     exportedAt: z.string().optional(),
     theme: z.enum(['lotus-dawn', 'lavender-lotus', 'jade-pond', 'moonlit-lotus']),
@@ -214,6 +223,9 @@ export const appStateJsonSchema = z
     isDemoData: z.boolean(),
   })
   .superRefine((val, ctx) => {
+    if (val.schemaVersion === 2 && val.format !== 'lotuspay-web') {
+      ctx.addIssue({ code: 'custom', message: 'Open this native backup in the iPhone app.' });
+    }
     const jobIds = new Set<string>();
     for (let i = 0; i < val.jobs.length; i++) {
       const j = val.jobs[i]!;
@@ -256,6 +268,11 @@ export const appStateJsonSchema = z
     const shiftIds = new Set<string>();
     for (let i = 0; i < val.shifts.length; i++) {
       const s = val.shifts[i]!;
+      if (s.timedBreaks) {
+        const timingError = val.schemaVersion === 1 ? 'Timed breaks require a version 2 backup.' :
+          validateTimedBreaks(s);
+        if (timingError) ctx.addIssue({ code: 'custom', message: timingError, path: ['shifts', i, 'timedBreaks'] });
+      }
       if (shiftIds.has(s.id)) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
@@ -316,7 +333,9 @@ export function serializeAppState(state: AppStateData): SerializedAppState {
   }
 
   return {
-    schemaVersion: 1,
+    ...(state.shifts.some(s => s.timedBreaks?.length)
+      ? { schemaVersion: 2 as const, format: 'lotuspay-web' as const }
+      : { schemaVersion: 1 as const }),
     revision: state.revision ?? 0,
     exportedAt: new Date().toISOString(),
     theme: state.theme,
@@ -392,6 +411,19 @@ export function serializeAppState(state: AppStateData): SerializedAppState {
 
 export function deserializeAppState(rawUnknown: unknown): AppStateData {
   const parsed = appStateJsonSchema.parse(rawUnknown);
+  if (parsed.schemaVersion === 2) {
+    // V1 historically ignored extra fields. A richer backup must never silently shed its data.
+    const rejectExtraFields = (input: unknown, supported: unknown): void => {
+      if (!input || typeof input !== 'object') return;
+      for (const [key, child] of Object.entries(input)) {
+        if (!supported || typeof supported !== 'object' || !Object.hasOwn(supported, key)) {
+          throw new RangeError('This backup contains fields this version cannot restore. Open it in its original app.');
+        }
+        rejectExtraFields(child, (supported as Record<string, unknown>)[key]);
+      }
+    };
+    rejectExtraFields(rawUnknown, parsed);
+  }
 
   const jobs: Job[] = parsed.jobs.map((j) => ({
     id: j.id,
@@ -467,7 +499,7 @@ export function deserializeAppState(rawUnknown: unknown): AppStateData {
   }
 
   return {
-    schemaVersion: 1,
+    schemaVersion: parsed.schemaVersion,
     revision: parsed.revision ?? 0,
     theme: parsed.theme,
     defaultState: parsed.defaultState.toUpperCase(),

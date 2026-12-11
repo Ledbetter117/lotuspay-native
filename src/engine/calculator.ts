@@ -11,10 +11,10 @@ import {
   getPayPeriodsPaidInMonth,
   getWorkweekRange,
   parseTimeToMinutes,
+  validateTimedBreaks,
   ymdToDayNum,
 } from './dates';
 import {
-  computeWeightedOtPremiumCents,
   formatCents,
   formatMinutesAsHours,
   multiplierExtraToCents,
@@ -48,6 +48,7 @@ interface TimelineMinute {
 }
 
 const WEEK_MINUTES = 7 * 1440; // 10,080 minutes per week
+const HOURLY_DENOMINATOR = 60n * 10000n; // minute-based rate × multiplier basis points, in cents
 const MAX_OVERLAP_WARNINGS = 50;
 
 /**
@@ -301,14 +302,25 @@ function deduplicateShiftTags(tags: ShiftTag[]): ShiftTag[] {
 export interface InternalShiftCalcResult {
   calc: ShiftCalculation;
   regularRateHourlyEligibleCents: bigint;
+  hourlyEligibleNumerator: bigint;
   regularRateFlatBonusCents: bigint;
   hasNonBaseEligibleDiff: boolean;
+  breakTimeNeeded?: boolean;
+  uncertainRegularRate?: boolean;
+  days?: ShiftDay[];
+}
+
+interface ShiftDay extends InternalShiftCalcResult {
+  minPaid: bigint;
+  maxPaid: bigint;
 }
 
 /**
  * Calculates one shift against ONLY its own job's pay rules (strict rule isolation).
  */
 export function calculateShiftDetail(shift: Shift, job: Job): InternalShiftCalcResult {
+  const timingError = validateTimedBreaks(shift);
+  if (timingError) throw new RangeError(timingError);
   if (shift.status === 'cancelled') {
     return {
       calc: {
@@ -326,6 +338,7 @@ export function calculateShiftDetail(shift: Shift, job: Job): InternalShiftCalcR
         components: [],
       },
       regularRateHourlyEligibleCents: 0n,
+      hourlyEligibleNumerator: 0n,
       regularRateFlatBonusCents: 0n,
       hasNonBaseEligibleDiff: false,
     };
@@ -337,7 +350,8 @@ export function calculateShiftDetail(shift: Shift, job: Job): InternalShiftCalcR
   const unpaidBreakMinutes = BigInt(clampedBreak);
   const paidMinutes = elapsedMinutes - unpaidBreakMinutes;
   const baseRateCents = getBaseRateForDate(job, shift.date);
-  const baseAmountCents = rateMinutesToCents(baseRateCents, paidMinutes);
+  const endDate = timeline.at(-1)?.date ?? shift.date;
+  const nextRate = endDate === shift.date ? baseRateCents : getBaseRateForDate(job, endDate);
 
   const shiftLabel = `${formatDateShort(shift.date)} ${formatClock12h(shift.startTime)}–${formatClock12h(shift.endTime)}`;
   const breakDesc = clampedBreak > 0 ? ` (after ${clampedBreak}m unpaid break)` : '';
@@ -349,14 +363,14 @@ export function calculateShiftDetail(shift: Shift, job: Job): InternalShiftCalcR
     label: 'Base pay',
     minutes: paidMinutes,
     rateCentsPerHour: baseRateCents,
-    amountCents: baseAmountCents,
+    amountCents: rateMinutesToCents(baseRateCents, paidMinutes),
     status: 'calculated',
     explanation: `${formatMinutesAsHours(paidMinutes)} hrs × ${formatCents(baseRateCents)}/hr on ${shiftLabel}${breakDesc}.`,
     shiftIds: [shift.id],
   };
 
   const candidates: RuleEvaluationCandidate[] = [];
-  const activeRules = job.payRules.filter((r) => isRuleActiveOnDate(r, shift.date));
+  const activeRules = job.payRules.filter((r) => isRuleActiveOnDate(r, endDate));
 
   // Pre-evaluate window match flags keyed by PayRule object reference (immune to duplicate rule.id!)
   const windowRuleFlags = new Map<PayRule, boolean[]>();
@@ -365,9 +379,8 @@ export function calculateShiftDetail(shift: Shift, job: Job): InternalShiftCalcR
 
   for (const rule of activeRules) {
     if (rule.kind === 'time_window' || rule.kind === 'holiday_date') {
-      const flags = timeline.map((tm) =>
-        rule.kind === 'time_window' ? minuteMatchesTimeWindow(tm, rule) : minuteMatchesHoliday(tm, rule)
-      );
+      const flags = timeline.map((tm) => isRuleActiveOnDate(rule, tm.date) &&
+        (rule.kind === 'time_window' ? minuteMatchesTimeWindow(tm, rule) : minuteMatchesHoliday(tm, rule)));
       windowRuleFlags.set(rule, flags);
       if ((rule.windowMode ?? 'exact_overlap') === 'exact_overlap') {
         exactOverlapRules.push(rule);
@@ -378,16 +391,61 @@ export function calculateShiftDetail(shift: Shift, job: Job): InternalShiftCalcR
     }
   }
 
-  const sharedBreakMask = buildUnpaidBreakMask(
-    timeline.length,
-    clampedBreak,
-    job.breakWindowPolicy,
-    windowStackCount
-  );
+  const sharedBreakMask = shift.timedBreaks
+    ? new Array<boolean>(timeline.length).fill(false)
+    : buildUnpaidBreakMask(timeline.length, clampedBreak, job.breakWindowPolicy, windowStackCount);
+  for (const interval of shift.timedBreaks ?? []) {
+    sharedBreakMask.fill(true, interval.offsetMinutes, interval.offsetMinutes + interval.minutes);
+  }
+  const proportional = !shift.timedBreaks && job.breakWindowPolicy === 'proportional';
+  const midnightIndex = timeline.findIndex(tm => tm.date !== shift.date);
+  const firstLength = midnightIndex < 0 ? timeline.length : midnightIndex;
+  const firstPaid = proportional && elapsedMinutes > 0n
+    ? roundHalfUpDiv(BigInt(firstLength) * paidMinutes, elapsedMinutes)
+    : BigInt(sharedBreakMask.slice(0, firstLength).filter(unpaid => !unpaid).length);
+  const secondPaid = paidMinutes - firstPaid;
+
+  // A duration-only non-window-first break can move among minutes tied at its last occupied priority.
+  const movable: number[] = [];
+  if (!shift.timedBreaks && job.breakWindowPolicy === 'non_window_first' && clampedBreak > 0) {
+    let level = -1;
+    for (let i = 0; i < timeline.length; i++) if (sharedBreakMask[i]) level = Math.max(level, windowStackCount[i]!);
+    if (windowStackCount.some((n, i) => n === level && !sharedBreakMask[i])) {
+      for (let i = 0; i < timeline.length; i++) if (windowStackCount[i] === level) movable.push(i);
+    }
+  }
+  const movableFirst = movable.filter(i => i < firstLength);
+  const movablePaid = movable.filter(i => !sharedBreakMask[i]).length;
+  const fixedFirst = firstPaid - BigInt(movableFirst.filter(i => !sharedBreakMask[i]).length);
+  let minFirst = fixedFirst + BigInt(Math.max(0, movablePaid - movable.length + movableFirst.length));
+  let maxFirst = fixedFirst + BigInt(Math.min(movableFirst.length, movablePaid));
+  if (proportional && clampedBreak && midnightIndex >= 0) {
+    // Proportional premium hours identify a date only if the premium window identifies that date.
+    const signatures = new Map<string, [number, number]>();
+    for (let i = 0; i < timeline.length; i++) {
+      const key = exactOverlapRules.map(r => windowRuleFlags.get(r)![i] ? '1' : '0').join('');
+      const counts = signatures.get(key) ?? [0, 0];
+      counts[i < firstLength ? 0 : 1]++;
+      signatures.set(key, counts);
+    }
+    let canMoveEarlier = 0, canMoveLater = 0;
+    for (const [before, after] of signatures.values()) {
+      const groupSize = before + after;
+      const paid = Number(roundHalfUpDiv(BigInt(groupSize) * paidMinutes, elapsedMinutes));
+      const nominal = Number(roundHalfUpDiv(BigInt(before) * paidMinutes, elapsedMinutes));
+      canMoveEarlier += Math.min(paid, before) - nominal;
+      canMoveLater += nominal - Math.max(0, paid - after);
+    }
+    minFirst = BigInt(Math.max(0, Number(firstPaid) - canMoveLater));
+    maxFirst = BigInt(Math.min(firstLength, Number(firstPaid) + canMoveEarlier));
+  }
+
+  const firstShare = (qualified: bigint, first: bigint, total: bigint): bigint =>
+    total > 0n ? roundHalfUpDiv(qualified * first, total) : 0n;
 
   // Proportional largest-remainder apportionment for exact-overlap rules when proportional policy is used
   const proportionalAdjustedByRule = new Map<PayRule, bigint>();
-  if (job.breakWindowPolicy === 'proportional' && clampedBreak > 0 && timeline.length > 0 && paidMinutes > 0n) {
+  if (proportional && clampedBreak > 0 && timeline.length > 0 && paidMinutes > 0n) {
     const elapsedBig = BigInt(timeline.length);
     // Check if any pair of exact-overlap rules overlaps on the same minute
     let allDisjoint = true;
@@ -438,10 +496,10 @@ export function calculateShiftDetail(shift: Shift, job: Job): InternalShiftCalcR
 
     const mode = rule.windowMode ?? 'exact_overlap';
     if (mode === 'majority_shift') {
-      return rawMatches * 2 >= elapsed ? paidMinutes : 0n;
+      return rawMatches * 2 >= elapsed ? (isRuleActiveOnDate(rule, shift.date) ? paidMinutes : secondPaid) : 0n;
     }
     if (clampedBreak === 0) return BigInt(rawMatches);
-    if (job.breakWindowPolicy === 'proportional') {
+    if (proportional) {
       const pre = proportionalAdjustedByRule.get(rule);
       if (pre !== undefined) return pre;
       return roundHalfUpDiv(BigInt(rawMatches) * paidMinutes, BigInt(elapsed));
@@ -458,7 +516,10 @@ export function calculateShiftDetail(shift: Shift, job: Job): InternalShiftCalcR
   for (const rule of activeRules) {
     if (rule.kind === 'time_window' || rule.kind === 'holiday_date') {
       const qualMins = getWindowQualMinutes(rule);
-      if (qualMins <= 0n) continue;
+      const flags = windowRuleFlags.get(rule)!;
+      const possiblyPaid = (rule.windowMode ?? 'exact_overlap') === 'exact_overlap' &&
+        movable.some(i => flags[i]) && movable.some(i => !flags[i]);
+      if (qualMins <= 0n && !possiblyPaid) continue;
       const mode = rule.windowMode ?? 'exact_overlap';
 
       let amount = 0n;
@@ -485,7 +546,7 @@ export function calculateShiftDetail(shift: Shift, job: Job): InternalShiftCalcR
             : `${formatMinutesAsHours(qualMins)} hrs in ${formatRuleWindowSummary(rule)} × +${formatCents(rule.rateCentsPerHour)}/hr (${mode === 'majority_shift' ? 'majority-shift rule' : 'exact minute overlap'}).`;
       }
 
-      if (amount > 0n) {
+      if ((rule.rateCentsPerHour ?? 0n) > 0n || (rule.multiplierBps ?? 0n) > 10000n) {
         candidates.push({
           rule,
           includeInRegularRate: rule.includeInRegularRate,
@@ -550,7 +611,7 @@ export function calculateShiftDetail(shift: Shift, job: Job): InternalShiftCalcR
     for (const rule of matchingRules) {
       if (rule.kind === 'tag_hourly' && rule.rateCentsPerHour !== undefined) {
         const amount = rateMinutesToCents(rule.rateCentsPerHour, qualMins);
-        if (amount <= 0n) continue;
+        if (rule.rateCentsPerHour <= 0n || qualMins <= 0n) continue;
         candidates.push({
           rule,
           includeInRegularRate: rule.includeInRegularRate,
@@ -571,7 +632,7 @@ export function calculateShiftDetail(shift: Shift, job: Job): InternalShiftCalcR
         });
       } else if (rule.kind === 'tag_multiplier' && rule.multiplierBps !== undefined) {
         const amount = multiplierExtraToCents(baseRateCents, rule.multiplierBps, qualMins);
-        if (amount <= 0n) continue;
+        if (rule.multiplierBps <= 10000n || qualMins <= 0n) continue;
         const multStr = formatMultiplierBps(rule.multiplierBps);
         const exactExtraNum = baseRateCents * (rule.multiplierBps - 10000n);
         const isExactCentRate = exactExtraNum % 10000n === 0n;
@@ -619,6 +680,71 @@ export function calculateShiftDetail(shift: Shift, job: Job): InternalShiftCalcR
     }
   }
 
+  // Allocate the original shift's components once. Shift-wide majority, stacking and flat awards
+  // are decided before projecting their cents into civil dates.
+  const shares = new Map<PayRule, { minutes: bigint; cents: bigint; firstNumerator: bigint; fullNumerator: bigint }>();
+  const uncertainRules = new Set<PayRule>();
+  const windowValueAt = (index: number) => {
+    let gross = 0n, eligible = 0n;
+    const base = index < firstLength ? baseRateCents : nextRate;
+    for (const rule of exactOverlapRules) {
+      if (!windowRuleFlags.get(rule)![index]) continue;
+      // A shift-level exclusion winner can change even if additive rates happen to match.
+      if (rule.stacking === 'replace_lower_in_group') return 'exclusive:' +
+        exactOverlapRules.filter(r => windowRuleFlags.get(r)![index]).map(r => r.id).join(',');
+      const rate = rule.multiplierBps && rule.multiplierBps > 10000n
+        ? base * (rule.multiplierBps - 10000n) : (rule.rateCentsPerHour ?? 0n) * 10000n;
+      gross += rate;
+      if (rule.includeInRegularRate) eligible += rate;
+    }
+    return `${gross}/${eligible}`;
+  };
+  const firstWindowValue = movable.length && exactOverlapRules.length ? windowValueAt(movable[0]!) : null;
+  const windowValueVaries = firstWindowValue !== null && movable.some(i => windowValueAt(i) !== firstWindowValue);
+  for (const { rule, line, isFlatBonus } of candidates) {
+    const effectiveFirst = isRuleActiveOnDate(rule, shift.date);
+    const activePaid = effectiveFirst ? paidMinutes : secondPaid;
+    let first = 0n;
+    const flags = windowRuleFlags.get(rule);
+    if (flags && (rule.windowMode ?? 'exact_overlap') === 'exact_overlap') {
+      const rawFirst = flags.slice(0, firstLength).filter(Boolean).length;
+      first = proportional
+        ? firstShare(line.minutes, BigInt(rawFirst), BigInt(flags.filter(Boolean).length))
+        : BigInt(flags.slice(0, firstLength).filter((v, i) => v && !sharedBreakMask[i]).length);
+      if (windowValueVaries && movable.some(i => flags[i]) && movable.some(i => !flags[i])) uncertainRules.add(rule);
+    } else if (effectiveFirst) {
+      first = firstShare(line.minutes, firstPaid, paidMinutes);
+    } else if (!isFlatBonus && line.minutes > activePaid) {
+      line.minutes = activePaid;
+    }
+    const rest = line.minutes - first;
+    let firstCents: bigint;
+    let firstNumerator = 0n, fullNumerator = 0n;
+    if (isFlatBonus) {
+      firstCents = paidMinutes > 0n ? firstShare(line.amountCents, effectiveFirst ? firstPaid : 0n, activePaid)
+        : effectiveFirst ? line.amountCents : 0n;
+    } else if (rule.kind !== 'tag_hourly' && rule.multiplierBps !== undefined && rule.multiplierBps > 10000n) {
+      const extra = rule.multiplierBps - 10000n;
+      firstNumerator = baseRateCents * first * extra;
+      fullNumerator = firstNumerator + nextRate * rest * extra;
+      firstCents = roundHalfUpDiv(firstNumerator, HOURLY_DENOMINATOR);
+      line.amountCents = roundHalfUpDiv(fullNumerator, HOURLY_DENOMINATOR);
+      if (baseRateCents !== nextRate && rest > 0n) {
+        line.rateCentsPerHour = null;
+        line.explanation = `${formatMinutesAsHours(line.minutes)} qualifying hrs at ${formatMultiplierBps(rule.multiplierBps)}× the base rate effective on each date.`;
+      }
+      if (baseRateCents !== nextRate && minFirst !== maxFirst) uncertainRules.add(rule);
+    } else {
+      const rate = rule.rateCentsPerHour ?? 0n;
+      firstNumerator = rate * first * 10000n;
+      fullNumerator = rate * line.minutes * 10000n;
+      firstCents = roundHalfUpDiv(firstNumerator, HOURLY_DENOMINATOR);
+      line.amountCents = roundHalfUpDiv(fullNumerator, HOURLY_DENOMINATOR);
+    }
+    if (!effectiveFirst && minFirst !== maxFirst && !isFlatBonus) uncertainRules.add(rule);
+    shares.set(rule, { minutes: first, cents: firstCents, firstNumerator, fullNumerator });
+  }
+
   // 3. Resolve stacking vs. replace_lower_in_group exclusion groups
   const winners: RuleEvaluationCandidate[] = [];
   const exclusiveGroups = new Map<string, RuleEvaluationCandidate[]>();
@@ -639,6 +765,7 @@ export function calculateShiftDetail(shift: Shift, job: Job): InternalShiftCalcR
       b.line.amountCents > a.line.amountCents ? 1 : b.line.amountCents < a.line.amountCents ? -1 : 0
     );
     const top = groupList[0]!;
+    if (groupList.some(item => uncertainRules.has(item.rule))) uncertainRules.add(top.rule);
     if (groupList.length > 1) {
       const replacedNames = groupList
         .slice(1)
@@ -652,44 +779,68 @@ export function calculateShiftDetail(shift: Shift, job: Job): InternalShiftCalcR
     winners.push(top);
   }
 
-  const components: PayComponentLine[] = [baseLine, ...winners.map((w) => w.line), ...unsetLines];
-
-  let grossBeforeOtCents = baseAmountCents;
-  let regularRateHourlyEligibleCents = baseAmountCents;
-  let regularRateFlatBonusCents = 0n;
-  let hasNonBaseEligibleDiff = false;
-
-  for (const w of winners) {
-    grossBeforeOtCents += w.line.amountCents;
-    if (w.includeInRegularRate) {
-      hasNonBaseEligibleDiff = true;
-      if (w.isFlatBonus) {
-        regularRateFlatBonusCents += w.line.amountCents;
-      } else {
-        regularRateHourlyEligibleCents += w.line.amountCents;
+  const rateChanges = baseRateCents !== nextRate;
+  const uncertainBase = rateChanges && minFirst !== maxFirst;
+  const breakTimeNeeded = uncertainBase || winners.some(w => uncertainRules.has(w.rule));
+  const uncertainRegularRate = uncertainBase || winners.some(w => uncertainRules.has(w.rule) && w.includeInRegularRate);
+  const known = winners.filter(w => !uncertainRules.has(w.rule));
+  const firstBaseMinutes = uncertainBase ? minFirst : firstPaid;
+  const secondBaseMinutes = uncertainBase ? paidMinutes - maxFirst : secondPaid;
+  const firstBase = rateMinutesToCents(baseRateCents, firstBaseMinutes);
+  const secondBase = rateChanges ? rateMinutesToCents(nextRate, secondBaseMinutes) : baseLine.amountCents - firstBase;
+  const basePart = (rate: bigint, minutes: bigint, amount: bigint, date: string): PayComponentLine => ({
+    ...baseLine, id: `${shift.id}:base:${date}`, rateCentsPerHour: rate, minutes, amountCents: amount,
+    explanation: `${formatMinutesAsHours(minutes)} paid hrs × ${formatCents(rate)}/hr on ${formatDateShort(date)}.`,
+  });
+  const firstLine = basePart(baseRateCents, firstBaseMinutes, firstBase, shift.date);
+  const secondLine = basePart(nextRate, secondBaseMinutes, secondBase, endDate);
+  const assemble = (date: string, elapsed: bigint, paid: bigint, rate: bigint, base: PayComponentLine[],
+    side?: 'first' | 'second'): InternalShiftCalcResult => {
+    const components = [...base];
+    let hourly = base.reduce((v, part) => v + part.amountCents, 0n);
+    const firstBaseNumerator = baseRateCents * firstBaseMinutes * 10000n;
+    const secondBaseNumerator = nextRate * secondBaseMinutes * 10000n;
+    let hourlyEligibleNumerator = side === 'first' ? firstBaseNumerator : side === 'second' ? secondBaseNumerator :
+      firstBaseNumerator + secondBaseNumerator;
+    let flat = 0n;
+    for (const w of known) {
+      const share = shares.get(w.rule)!;
+      const minutes = side === 'first' ? share.minutes : side === 'second' ? w.line.minutes - share.minutes : w.line.minutes;
+      const amountCents = side === 'first' ? share.cents : side === 'second' ? w.line.amountCents - share.cents : w.line.amountCents;
+      if (w.includeInRegularRate && !w.isFlatBonus) {
+        hourlyEligibleNumerator += side === 'first' ? share.firstNumerator : side === 'second' ?
+          share.fullNumerator - share.firstNumerator : share.fullNumerator;
+      }
+      if (amountCents <= 0n) continue;
+      const part = side ? { ...w.line, minutes, amountCents,
+        explanation: `${w.line.label} on ${formatDateShort(date)}: ${formatCents(amountCents)} of this shift's ${formatCents(w.line.amountCents)}.` } : w.line;
+      components.push(part);
+      if (w.includeInRegularRate) {
+        if (w.isFlatBonus) flat += amountCents;
+        else hourly += amountCents;
       }
     }
-  }
-
-  return {
-    calc: {
-      shiftId: shift.id,
-      jobId: shift.jobId,
-      date: shift.date,
-      status: shift.status,
-      elapsedMinutes,
-      unpaidBreakMinutes,
-      paidMinutes,
-      baseRateCents,
-      grossBeforeOtCents,
-      incomplete: missingRuleTags.length > 0,
-      missingRuleTags,
-      components,
-    },
-    regularRateHourlyEligibleCents,
-    regularRateFlatBonusCents,
-    hasNonBaseEligibleDiff,
+    components.push(...unsetLines);
+    return {
+      calc: { shiftId: shift.id, jobId: shift.jobId, date, status: shift.status, elapsedMinutes: elapsed,
+        unpaidBreakMinutes: elapsed - paid, paidMinutes: paid, baseRateCents: rate,
+        grossBeforeOtCents: components.reduce((v, part) => v + part.amountCents, 0n),
+        incomplete: missingRuleTags.length > 0 || breakTimeNeeded, breakTimeNeeded, missingRuleTags, components },
+      regularRateHourlyEligibleCents: hourly, hourlyEligibleNumerator, regularRateFlatBonusCents: flat,
+      hasNonBaseEligibleDiff: known.some(w => w.includeInRegularRate), breakTimeNeeded, uncertainRegularRate,
+    };
   };
+  const result = assemble(shift.date, elapsedMinutes, paidMinutes, baseRateCents,
+    rateChanges ? [firstLine, secondLine] : [baseLine]);
+  if (midnightIndex >= 0) {
+    const firstElapsed = BigInt(firstLength);
+    result.days = [
+      { ...assemble(shift.date, firstElapsed, firstPaid, baseRateCents, [firstLine], 'first'), minPaid: minFirst, maxPaid: maxFirst },
+      { ...assemble(endDate, elapsedMinutes - firstElapsed, secondPaid, nextRate, [secondLine], 'second'),
+        minPaid: paidMinutes - maxFirst, maxPaid: paidMinutes - minFirst },
+    ];
+  }
+  return result;
 }
 
 export function calculateShift(shift: Shift, job: Job): ShiftCalculation {
@@ -759,6 +910,7 @@ interface OtAllocationEntry {
   policyLabel: string;
   periodDesc: string;
   shiftIds: string[];
+  summedAcrossWeeks?: boolean;
 }
 
 interface WorkedShiftCtx {
@@ -766,68 +918,140 @@ interface WorkedShiftCtx {
   job: Job;
   calc: ShiftCalculation;
   regularRateHourlyEligibleCents: bigint;
+  hourlyEligibleNumerator: bigint;
   regularRateFlatBonusCents: bigint;
   hasNonBaseEligibleDiff: boolean;
   includedInView: boolean;
+  minPaid: bigint;
+  maxPaid: bigint;
+  otherDate?: string;
+  partialView: boolean;
+  uncertainRegularRate: boolean;
+}
+
+function addBreakIssue(issues: Map<string, Set<string>>, jobId: string, shiftId: string) {
+  const found = issues.get(jobId) ?? new Set<string>();
+  found.add(shiftId);
+  issues.set(jobId, found);
+}
+
+interface OvertimeBucket {
+  policy: Job['overtimePolicy'];
+  periodStart: string;
+  periodEnd: string;
+  items: WorkedShiftCtx[];
+}
+
+/** An archived job still belongs to its historical employer. Paycheck cadence is independent of weekly OT. */
+export function overtimePoolConflicts(jobs: Job[]): Map<string, string> {
+  const groups = new Map<string, Job[]>();
+  for (const job of jobs) {
+    const group = groups.get(job.employerGroupId) ?? [];
+    group.push(job);
+    groups.set(job.employerGroupId, group);
+  }
+  const conflicts = new Map<string, string>();
+  for (const [id, group] of groups) {
+    if (group.length < 2) continue;
+    const fields: string[] = [];
+    if (new Set(group.map(j => j.overtimePolicy)).size > 1) fields.push('overtime policy');
+    if (new Set(group.map(j => j.workweekStartDay)).size > 1) fields.push('workweek start');
+    const anchors = group.filter(j => j.overtimePolicy === 'healthcare_8_80')
+      .map(j => ((ymdToDayNum(j.payPeriodAnchorDate) % 14) + 14) % 14);
+    if (new Set(anchors).size > 1) fields.push('8-and-80 reference period');
+    if (fields.length) {
+      const names = group.map(j => j.name).sort().join(', ');
+      conflicts.set(id, `Conflicting ${fields.join(', ')} for ${names}. Match the employer's overtime settings in Jobs, or select Separate employer for a different employer.`);
+    }
+  }
+  return conflicts;
+}
+
+// Two workweeks can have different OT allocations but a provably identical combined payment.
+// Check every feasible whole-minute allocation, including the workweeks' individual rounding.
+function stableWeeklyBreaks(buckets: Map<string, OvertimeBucket>) {
+  const candidates = new Map<Shift, { item: WorkedShiftCtx; bucket: OvertimeBucket }[]>();
+  for (const bucket of buckets.values()) {
+    if (bucket.policy !== 'flsa_40') continue;
+    for (const item of bucket.items) {
+      if (!item.otherDate || (item.otherDate >= bucket.periodStart && item.otherDate <= bucket.periodEnd) || item.minPaid === item.maxPaid) continue;
+      const pair = candidates.get(item.shift) ?? [];
+      pair.push({ item, bucket });
+      candidates.set(item.shift, pair);
+    }
+  }
+  const proven = new Map<Shift, [OvertimeBucket, OvertimeBucket]>();
+  for (const [source, pair] of candidates) {
+    if (pair.length !== 2) continue;
+    pair.sort((a, b) => a.bucket.periodStart.localeCompare(b.bucket.periodStart));
+    const [left, right] = pair as [typeof pair[number], typeof pair[number]];
+    if (left.item.hasNonBaseEligibleDiff || right.item.hasNonBaseEligibleDiff ||
+        left.item.calc.baseRateCents !== right.item.calc.baseRateCents) continue;
+    const totals = pair.map(({ bucket, item }) => {
+      let paid = 0n, eligible = 0n;
+      for (const entry of bucket.items) {
+        if (!entry.includedInView || entry.job.id !== source.jobId || entry.uncertainRegularRate ||
+            (entry.shift !== source && candidates.has(entry.shift))) return null;
+        if (entry !== item) {
+          paid += entry.calc.paidMinutes;
+          eligible += entry.hourlyEligibleNumerator + entry.regularRateFlatBonusCents * HOURLY_DENOMINATOR;
+        }
+      }
+      return { paid, eligible };
+    });
+    const [a, b] = totals;
+    if (!a || !b) continue;
+    const sourceMinutes = left.item.calc.paidMinutes + right.item.calc.paidMinutes;
+    const sourceNumerator = left.item.hourlyEligibleNumerator + right.item.hourlyEligibleNumerator;
+    const rate = left.item.calc.baseRateCents;
+    let reference: bigint | undefined;
+    let referenceMinutes: bigint | undefined;
+    let same = true;
+    for (let first = left.item.minPaid; first <= left.item.maxPaid; first++) {
+      const firstNumerator = rate * first * 10000n;
+      const aMinutes = a.paid + first, bMinutes = b.paid + sourceMinutes - first;
+      const aOt = aMinutes > 2400n ? aMinutes - 2400n : 0n, bOt = bMinutes > 2400n ? bMinutes - 2400n : 0n;
+      const cents = (aOt ? roundHalfUpDiv((a.eligible + firstNumerator) * aOt, 2n * aMinutes * HOURLY_DENOMINATOR) : 0n) +
+        (bOt ? roundHalfUpDiv((b.eligible + sourceNumerator - firstNumerator) * bOt, 2n * bMinutes * HOURLY_DENOMINATOR) : 0n);
+      if (reference !== undefined && (cents !== reference || aOt + bOt !== referenceMinutes)) { same = false; break; }
+      reference = cents;
+      referenceMinutes = aOt + bOt;
+    }
+    if (same) proven.set(source, [left.bucket, right.bucket]);
+  }
+  return proven;
 }
 
 /**
  * Computes employer-isolated overtime across FULL workweeks (or 14-day 8-and-80 periods).
- * - Normalizes canonical (policy, workweekStartDay, anchor) per employerGroupId so pooled jobs always pool cleanly!
+ * - Includes pooled jobs only when their employer overtime configurations agree.
  * - Telescopes OT cents chronologically across ALL shifts in the bucket BEFORE filtering by includedInView,
  *   guaranteeing exact 0-cent conservation across month boundaries!
  * - Applies CA Alvarado v. Dart Container formula for flat bonuses in california_daily + CA § 556 7th-day exemption!
  */
 function computeEmployerOvertimeAllocations(
   allWorkedCtxs: WorkedShiftCtx[],
-  allJobs: Job[]
+  poolConflicts: Map<string, string>,
+  issues: Map<string, Set<string>>
 ): Map<string, OtAllocationEntry[]> {
   const byJob = new Map<string, OtAllocationEntry[]>();
 
-  // Canonical employer-group OT configuration (first active job, falling back to first job in group)
-  const groupConfig = new Map<
-    string,
-    { policy: Job['overtimePolicy']; workweekStartDay: number; payPeriodAnchorDate: string }
-  >();
-  const orderedJobs = [...allJobs].sort((a, b) => Number(Boolean(a.archived)) - Number(Boolean(b.archived)));
-  for (const j of orderedJobs) {
-    if (!groupConfig.has(j.employerGroupId)) {
-      groupConfig.set(j.employerGroupId, {
-        policy: j.overtimePolicy,
-        workweekStartDay: j.workweekStartDay,
-        payPeriodAnchorDate: j.payPeriodAnchorDate,
-      });
-    }
-  }
-
-  const buckets = new Map<
-    string,
-    {
-      policy: Job['overtimePolicy'];
-      periodStart: string;
-      periodEnd: string;
-      items: WorkedShiftCtx[];
-    }
-  >();
+  const buckets = new Map<string, OvertimeBucket>();
 
   for (const ctx of allWorkedCtxs) {
-    const cfg = groupConfig.get(ctx.job.employerGroupId) ?? {
-      policy: ctx.job.overtimePolicy,
-      workweekStartDay: ctx.job.workweekStartDay,
-      payPeriodAnchorDate: ctx.job.payPeriodAnchorDate,
-    };
-    if (cfg.policy === 'none') continue;
+    const { overtimePolicy, workweekStartDay, payPeriodAnchorDate, employerGroupId } = ctx.job;
+    if (poolConflicts.has(employerGroupId) || overtimePolicy === 'none') continue;
 
     const period =
-      cfg.policy === 'healthcare_8_80'
-        ? getAlignedPeriodRange(ctx.shift.date, cfg.payPeriodAnchorDate, 14)
-        : getWorkweekRange(ctx.shift.date, cfg.workweekStartDay);
+      overtimePolicy === 'healthcare_8_80'
+        ? getAlignedPeriodRange(ctx.calc.date, payPeriodAnchorDate, 14)
+        : getWorkweekRange(ctx.calc.date, workweekStartDay);
 
     const key = `${ctx.job.employerGroupId}|${period.startDate}`;
     let bucket = buckets.get(key);
     if (!bucket) {
       bucket = {
-        policy: cfg.policy,
+        policy: overtimePolicy,
         periodStart: period.startDate,
         periodEnd: period.endDate,
         items: [],
@@ -837,25 +1061,97 @@ function computeEmployerOvertimeAllocations(
     bucket.items.push(ctx);
   }
 
+  const stableBreaks = stableWeeklyBreaks(buckets);
   for (const [, bucket] of buckets) {
     bucket.items.sort((a, b) => {
-      const d = a.shift.date.localeCompare(b.shift.date);
+      const d = a.calc.date.localeCompare(b.calc.date);
       if (d !== 0) return d;
-      const t = a.shift.startTime.localeCompare(b.shift.startTime);
+      const t = (a.calc.date === a.shift.date ? a.shift.startTime : '00:00')
+        .localeCompare(b.calc.date === b.shift.date ? b.shift.startTime : '00:00');
       if (t !== 0) return t;
       return a.shift.id.localeCompare(b.shift.id);
     });
 
     let totalPaidMinutes = 0n;
-    let totalHourlyEligibleCents = 0n;
+    let totalHourlyNumerator = 0n;
     let totalFlatBonusCents = 0n;
     let anyNonBaseEligibleDiff = false;
 
     for (const item of bucket.items) {
       totalPaidMinutes += item.calc.paidMinutes;
-      totalHourlyEligibleCents += item.regularRateHourlyEligibleCents;
+      totalHourlyNumerator += item.hourlyEligibleNumerator;
       totalFlatBonusCents += item.regularRateFlatBonusCents;
       if (item.hasNonBaseEligibleDiff) anyNonBaseEligibleDiff = true;
+    }
+    // Detect an uncertain premium even when the nominal placement falls just below the threshold.
+    const possibleDayMinutes = new Map<string, bigint>();
+    const sourceWeekEnds = new Map<Shift, bigint>();
+    let possiblePeriodMinutes = totalPaidMinutes;
+    let runningPaid = 0n;
+    for (const item of bucket.items) {
+      runningPaid += item.calc.paidMinutes;
+      sourceWeekEnds.set(item.shift, runningPaid);
+      if (item.maxPaid > 0n) possibleDayMinutes.set(item.calc.date, (possibleDayMinutes.get(item.calc.date) ?? 0n) + item.maxPaid);
+      if (item.otherDate && (item.otherDate < bucket.periodStart || item.otherDate > bucket.periodEnd)) {
+        possiblePeriodMinutes += item.maxPaid - item.calc.paidMinutes;
+      }
+    }
+    const periodOTPossible = possiblePeriodMinutes > (bucket.policy === 'healthcare_8_80' ? 4800n : 2400n);
+    const dailyOTPossible = bucket.policy !== 'flsa_40' &&
+      ([...possibleDayMinutes.values()].some(m => m > 480n) ||
+       (bucket.policy === 'california_daily' && possibleDayMinutes.size === 7 && possiblePeriodMinutes > 1800n));
+    if (periodOTPossible || dailyOTPossible) {
+      const uncertain = bucket.items.filter(item => {
+        if (item.uncertainRegularRate) return true;
+        if (item.minPaid === item.maxPaid || !item.otherDate || stableBreaks.has(item.shift)) return false;
+        const crossesPeriod = item.otherDate < bucket.periodStart || item.otherDate > bucket.periodEnd;
+        const affectsDay = dailyOTPossible && ((possibleDayMinutes.get(item.calc.date) ?? 0n) > 480n ||
+          (possibleDayMinutes.get(item.otherDate) ?? 0n) > 480n || possibleDayMinutes.size === 7);
+        const crossesReportInOT = item.partialView && (bucket.policy !== 'flsa_40' || sourceWeekEnds.get(item.shift)! > 2400n);
+        return crossesPeriod || affectsDay || crossesReportInOT;
+      });
+      if (uncertain.length) {
+        const jobIds = new Set(bucket.items.filter(item => item.includedInView).map(item => item.job.id));
+        const source = uncertain[0]!.shift;
+        const sourceDays = bucket.items.filter(item => item.shift === source);
+        const canVaryOneShift = sourceDays.length === 2 && uncertain.every(item => item.shift === source) &&
+          bucket.items.every(item => !item.uncertainRegularRate);
+        if (canVaryOneShift) {
+          // When both days are in this bucket, its weighted earnings are fixed. Enumerate the
+          // possible day minutes and retain each OT tier whose cents and hours stay identical.
+          const [first, second] = sourceDays as [WorkedShiftCtx, WorkedShiftCtx];
+          const total = first.calc.paidMinutes + second.calc.paidMinutes;
+          const fixed = bucket.items.map(item => ({ ...item, minPaid: item.calc.paidMinutes,
+            maxPaid: item.calc.paidMinutes, calc: { ...item.calc } }));
+          const a = fixed[bucket.items.indexOf(first)]!, b = fixed[bucket.items.indexOf(second)]!;
+          const results: Map<string, OtAllocationEntry[]>[] = [];
+          for (let n = first.minPaid; n <= first.maxPaid; n++) {
+            a.minPaid = a.maxPaid = a.calc.paidMinutes = n;
+            b.minPaid = b.maxPaid = b.calc.paidMinutes = total - n;
+            results.push(computeEmployerOvertimeAllocations(fixed, poolConflicts, new Map()));
+          }
+          for (const jobId of jobIds) {
+            const samples = results.map(result => result.get(jobId)?.[0]);
+            const original = samples.find(entry => entry !== undefined);
+            if (!original) continue;
+            const keep15 = samples.every(e => (e?.ot15Minutes ?? 0n) === original.ot15Minutes &&
+              (e?.ot15PremiumCents ?? 0n) === original.ot15PremiumCents);
+            const keep20 = samples.every(e => (e?.ot20Minutes ?? 0n) === original.ot20Minutes &&
+              (e?.ot20PremiumCents ?? 0n) === original.ot20PremiumCents);
+            if (!keep15 || !keep20) addBreakIssue(issues, jobId, source.id);
+            const kept = { ...original, ot15Minutes: keep15 ? original.ot15Minutes : 0n,
+              ot15PremiumCents: keep15 ? original.ot15PremiumCents : 0n,
+              ot20Minutes: keep20 ? original.ot20Minutes : 0n, ot20PremiumCents: keep20 ? original.ot20PremiumCents : 0n,
+              shiftIds: [...new Set(samples.flatMap(e => e?.shiftIds ?? []))] };
+            if (kept.ot15Minutes || kept.ot20Minutes) byJob.set(jobId, [...(byJob.get(jobId) ?? []), kept]);
+          }
+        } else {
+          for (const jobId of jobIds) {
+            for (const affected of uncertain) addBreakIssue(issues, jobId, affected.shift.id);
+          }
+        }
+        continue;
+      }
     }
     if (totalPaidMinutes <= 0n) continue;
 
@@ -876,9 +1172,9 @@ function computeEmployerOvertimeAllocations(
       const byDay = new Map<string, WorkedShiftCtx[]>();
       for (const item of bucket.items) {
         if (item.calc.paidMinutes <= 0n) continue;
-        const arr = byDay.get(item.shift.date) ?? [];
+        const arr = byDay.get(item.calc.date) ?? [];
         arr.push(item);
-        byDay.set(item.shift.date, arr);
+        byDay.set(item.calc.date, arr);
       }
       const sortedDates = [...byDay.keys()].sort();
       let cumStraight = 0n;
@@ -916,9 +1212,9 @@ function computeEmployerOvertimeAllocations(
       const byDay = new Map<string, WorkedShiftCtx[]>();
       for (const item of bucket.items) {
         if (item.calc.paidMinutes <= 0n) continue; // Ignore 0-paid-minute shifts for 7th-day test!
-        const arr = byDay.get(item.shift.date) ?? [];
+        const arr = byDay.get(item.calc.date) ?? [];
         arr.push(item);
-        byDay.set(item.shift.date, arr);
+        byDay.set(item.calc.date, arr);
       }
       const sortedDates = [...byDay.keys()].sort();
       const workedDaySet = new Set(sortedDates);
@@ -1008,43 +1304,22 @@ function computeEmployerOvertimeAllocations(
     // Guarantees sum(Earned Month 1 + Earned Month 2) === Full Period to the exact penny!
     const useAlvarado =
       bucket.policy === 'california_daily' && totalFlatBonusCents > 0n && nonOtMinutes > 0n;
-    const hourlyBasisCents = useAlvarado
-      ? totalHourlyEligibleCents
-      : totalHourlyEligibleCents + totalFlatBonusCents;
+    const basisNumerator = totalHourlyNumerator + (useAlvarado ? 0n : totalFlatBonusCents * HOURLY_DENOMINATOR);
 
     const regularRateCentsPerHour = roundHalfUpDiv(
-      (totalHourlyEligibleCents + totalFlatBonusCents) * 60n,
-      totalPaidMinutes
+      (totalHourlyNumerator + totalFlatBonusCents * HOURLY_DENOMINATOR) * 60n,
+      totalPaidMinutes * HOURLY_DENOMINATOR
     );
 
-    const calcCumOt15Cents = (cumMins: bigint): bigint => {
+    const cumulativePremium = (cumMins: bigint, doubleTime: boolean): bigint => {
       if (cumMins <= 0n) return 0n;
-      const hourlyPart = computeWeightedOtPremiumCents(
-        hourlyBasisCents,
-        totalPaidMinutes,
-        cumMins,
-        1n,
-        2n
-      ).otPremiumCents;
-      if (!useAlvarado) return hourlyPart;
-      // CA Alvarado: flat bonus / non-OT hrs * 1.5x * ot15 hrs
-      const flatPart = roundHalfUpDiv(totalFlatBonusCents * cumMins * 3n, nonOtMinutes * 2n);
-      return hourlyPart + flatPart;
-    };
-
-    const calcCumOt20Cents = (cumMins: bigint): bigint => {
-      if (cumMins <= 0n) return 0n;
-      const hourlyPart = computeWeightedOtPremiumCents(
-        hourlyBasisCents,
-        totalPaidMinutes,
-        cumMins,
-        1n,
-        1n
-      ).otPremiumCents;
-      if (!useAlvarado) return hourlyPart;
-      // CA Alvarado: flat bonus / non-OT hrs * 2.0x * ot20 hrs
-      const flatPart = roundHalfUpDiv(totalFlatBonusCents * cumMins * 2n, nonOtMinutes);
-      return hourlyPart + flatPart;
+      const timeBasis = totalPaidMinutes * HOURLY_DENOMINATOR;
+      const denominator = doubleTime ? 1n : 2n;
+      if (!useAlvarado) return roundHalfUpDiv(basisNumerator * cumMins, timeBasis * denominator);
+      // Add the hourly and California flat-bonus fractions before rounding the payable tier.
+      const flatFactor = doubleTime ? 2n : 3n;
+      return roundHalfUpDiv((basisNumerator * nonOtMinutes + totalFlatBonusCents * flatFactor * timeBasis) * cumMins,
+        timeBasis * nonOtMinutes * denominator);
     };
 
     let cum15 = 0n;
@@ -1064,13 +1339,13 @@ function computeEmployerOvertimeAllocations(
       let delta20 = 0n;
       if (m15 > 0n) {
         cum15 += m15;
-        const next15Cents = calcCumOt15Cents(cum15);
+        const next15Cents = cumulativePremium(cum15, false);
         delta15 = next15Cents - prev15Cents;
         prev15Cents = next15Cents;
       }
       if (m20 > 0n) {
         cum20 += m20;
-        const next20Cents = calcCumOt20Cents(cum20);
+        const next20Cents = cumulativePremium(cum20, true);
         delta20 = next20Cents - prev20Cents;
         prev20Cents = next20Cents;
       }
@@ -1087,7 +1362,7 @@ function computeEmployerOvertimeAllocations(
       cur.ot20Mins += m20;
       cur.ot15Cents += delta15;
       cur.ot20Cents += delta20;
-      cur.shiftIds.push(item.shift.id);
+      if (!cur.shiftIds.includes(item.shift.id)) cur.shiftIds.push(item.shift.id);
       jobAgg.set(item.job.id, cur);
     }
 
@@ -1120,6 +1395,17 @@ function computeEmployerOvertimeAllocations(
     }
   }
 
+  for (const [source, pair] of stableBreaks) {
+    const entries = byJob.get(source.jobId) ?? [];
+    const periods = pair.map(b => formatDateRange(b.periodStart, b.periodEnd));
+    const shared = entries.filter(e => periods.includes(e.periodDesc));
+    if (!shared.length) continue;
+    const merged = { ...shared[0]!, summedAcrossWeeks: true, periodDesc: formatDateRange(pair[0].periodStart, pair[1].periodEnd),
+      ot15Minutes: shared.reduce((n, entry) => n + entry.ot15Minutes, 0n),
+      ot15PremiumCents: shared.reduce((n, entry) => n + entry.ot15PremiumCents, 0n),
+      shiftIds: [...new Set(shared.flatMap(e => e.shiftIds).concat(source.id))] };
+    byJob.set(source.jobId, [...entries.filter(e => !shared.includes(e)), merged]);
+  }
   return byJob;
 }
 
@@ -1171,7 +1457,7 @@ function aggregateJobComponents(
         ? '; includes eligible shift differentials per FLSA 29 CFR § 778.207'
         : '';
     if (ot.ot15Minutes > 0n && ot.ot15PremiumCents > 0n) {
-      const exactHalf = !ot.usedAlvarado && ot.regularRateCentsPerHour % 2n === 0n;
+      const exactHalf = !ot.usedAlvarado && !ot.summedAcrossWeeks && ot.regularRateCentsPerHour % 2n === 0n;
       merged.set(`ot15:${otIdx++}`, {
         id: `ot15:${ot.jobId}:${otIdx}`,
         ruleId: null,
@@ -1181,7 +1467,9 @@ function aggregateJobComponents(
         rateCentsPerHour: exactHalf ? ot.regularRateCentsPerHour / 2n : null,
         amountCents: ot.ot15PremiumCents,
         status: 'calculated',
-        explanation: ot.usedAlvarado
+        explanation: ot.summedAcrossWeeks
+          ? `Combined weekly overtime of ${formatCents(ot.ot15PremiumCents)} for ${ot.periodDesc}. Every possible break placement gives this same combined amount.`
+          : ot.usedAlvarado
           ? `${formatMinutesAsHours(ot.ot15Minutes)} OT hrs totaling ${formatCents(ot.ot15PremiumCents)} (${ot.policyLabel}, ${ot.periodDesc}${flsaNote}).`
           : `${formatMinutesAsHours(ot.ot15Minutes)} OT hrs × 0.5 × ${formatCents(ot.regularRateCentsPerHour)}/hr weighted regular rate (${ot.policyLabel}, ${ot.periodDesc}${flsaNote}).`,
         shiftIds: ot.shiftIds,
@@ -1349,7 +1637,10 @@ export function calculatePeriodSummary(
 
   const allWorkedCtxs: WorkedShiftCtx[] = [];
   const allScheduledCtxs: WorkedShiftCtx[] = [];
+  const includedWorkedByJob = new Map<string, ShiftCalculation[]>();
   const includedScheduledByJob = new Map<string, ShiftCalculation[]>();
+  const workedBreakIssues = new Map<string, Set<string>>();
+  const forecastBreakIssues = new Map<string, Set<string>>();
   const overlapCheckShifts: Shift[] = [];
   const shiftCalcById: Record<string, ShiftCalculation> = Object.create(null) as Record<
     string,
@@ -1371,42 +1662,42 @@ export function calculatePeriodSummary(
       overlapCheckShifts.push(shift);
     }
 
-    if (shift.status === 'worked') {
-      const detail = calculateShiftDetail(shift, job);
-      if (included) shiftCalcById[shift.id] = detail.calc;
-      allWorkedCtxs.push({
-        shift,
-        job,
-        calc: detail.calc,
-        regularRateHourlyEligibleCents: detail.regularRateHourlyEligibleCents,
-        regularRateFlatBonusCents: detail.regularRateFlatBonusCents,
-        hasNonBaseEligibleDiff: detail.hasNonBaseEligibleDiff,
-        includedInView: included,
-      });
-    } else if (shift.status === 'scheduled') {
-      const detail = calculateShiftDetail(shift, job);
-      if (included) shiftCalcById[shift.id] = detail.calc;
-      allScheduledCtxs.push({
-        shift,
-        job,
-        calc: detail.calc,
-        regularRateHourlyEligibleCents: detail.regularRateHourlyEligibleCents,
-        regularRateFlatBonusCents: detail.regularRateFlatBonusCents,
-        hasNonBaseEligibleDiff: detail.hasNonBaseEligibleDiff,
-        includedInView: included,
-      });
-      if (included) {
-        const list = includedScheduledByJob.get(job.id) ?? [];
-        list.push(detail.calc);
-        includedScheduledByJob.set(job.id, list);
+    const detail = calculateShiftDetail(shift, job);
+    const days = detail.days ?? [{ ...detail, minPaid: detail.calc.paidMinutes, maxPaid: detail.calc.paidMinutes }];
+    const visible = days.filter(day => isShiftDateIncluded(job.id, day.calc.date));
+    const partialView = visible.length > 0 && visible.length < days.length;
+    const worked = shift.status === 'worked';
+    const contexts = worked ? allWorkedCtxs : allScheduledCtxs;
+    for (const day of days) {
+      contexts.push({ shift, job, ...day, otherDate: days.find(d => d !== day)?.calc.date,
+        includedInView: visible.includes(day), partialView, uncertainRegularRate: day.uncertainRegularRate ?? false });
+    }
+    if (visible.length) {
+      const day = visible[0]!;
+      let calc = partialView ? day.calc : detail.calc;
+      const uncertainWindow = partialView && day.minPaid !== day.maxPaid;
+      if (uncertainWindow) {
+        // Only guaranteed minutes on this side of midnight belong to this view until the break is timed.
+        const amountCents = rateMinutesToCents(calc.baseRateCents, day.minPaid);
+        const base = { ...calc.components[0]!, minutes: day.minPaid, amountCents,
+          explanation: `${formatMinutesAsHours(day.minPaid)} confirmed paid hours on ${formatDateShort(calc.date)}.` };
+        calc = { ...calc, paidMinutes: day.minPaid, unpaidBreakMinutes: calc.elapsedMinutes - day.minPaid,
+          components: [base, ...calc.components.filter(c => c.status === 'rule_not_set')], incomplete: true, grossBeforeOtCents: amountCents };
       }
+      if (uncertainWindow || detail.breakTimeNeeded) addBreakIssue(worked ? workedBreakIssues : forecastBreakIssues, job.id, shift.id);
+      shiftCalcById[shift.id] = calc;
+      const byJob = worked ? includedWorkedByJob : includedScheduledByJob;
+      const list = byJob.get(job.id) ?? [];
+      list.push(calc);
+      byJob.set(job.id, list);
     }
   }
 
-  const otAllocationsByJob = computeEmployerOvertimeAllocations(allWorkedCtxs, jobs);
+  const poolConflicts = overtimePoolConflicts(jobs);
+  const otAllocationsByJob = computeEmployerOvertimeAllocations(allWorkedCtxs, poolConflicts, workedBreakIssues);
   const otWithScheduledByJob =
     allScheduledCtxs.length > 0
-      ? computeEmployerOvertimeAllocations([...allWorkedCtxs, ...allScheduledCtxs], jobs)
+      ? computeEmployerOvertimeAllocations([...allWorkedCtxs, ...allScheduledCtxs], poolConflicts, forecastBreakIssues)
       : otAllocationsByJob;
 
   const { warnings: rawOverlaps, overflowCount: overlapOverflowCount } = detectOverlappingShifts(
@@ -1439,9 +1730,7 @@ export function calculatePeriodSummary(
   let missingRuleCount = 0;
 
   for (const job of jobsToReport) {
-    const includedWorked = allWorkedCtxs
-      .filter((c) => c.job.id === job.id && c.includedInView)
-      .map((c) => c.calc);
+    const includedWorked = includedWorkedByJob.get(job.id) ?? [];
     const includedScheduled = includedScheduledByJob.get(job.id) ?? [];
     const otEntries = otAllocationsByJob.get(job.id) ?? [];
 
@@ -1493,11 +1782,22 @@ export function calculatePeriodSummary(
       periodScaleDen = scale.den;
     }
 
-    const netBreakdown = netProfile.enabled
+    const breakTimeNeededShiftIds = [...(workedBreakIssues.get(job.id) ?? [])];
+    const forecastBreakTimeNeededShiftIds = allScheduledCtxs.some(s => s.job.employerGroupId === job.employerGroupId)
+      ? [...(forecastBreakIssues.get(job.id) ?? [])] : [];
+    const overtimePoolConflict = paidMinutes > 0n || scheduledMinutes > 0n ? poolConflicts.get(job.employerGroupId) : undefined;
+    const unresolvedWorkedPool = Boolean(overtimePoolConflict && paidMinutes > 0n);
+    for (const id of [...breakTimeNeededShiftIds, ...forecastBreakTimeNeededShiftIds]) {
+      if (shiftCalcById[id]) {
+        shiftCalcById[id]!.incomplete = true;
+        shiftCalcById[id]!.breakTimeNeeded = true;
+      }
+    }
+    const netBreakdown = netProfile.enabled && !breakTimeNeededShiftIds.length && !unresolvedWorkedPool
       ? estimateJobNetPay(grossCents, job.id, netProfile, periodScaleNum, periodScaleDen)
       : null;
 
-    const incomplete = missingTags.length > 0;
+    const incomplete = missingTags.length > 0 || breakTimeNeededShiftIds.length > 0 || unresolvedWorkedPool;
     if (incomplete) {
       anyIncomplete = true;
       missingRuleCount += missingTags.length;
@@ -1519,13 +1819,17 @@ export function calculatePeriodSummary(
       role: job.role,
       colorHex: job.colorHex,
       paidMinutes,
-      regularMinutes: paidMinutes > overtimeMinutes ? paidMinutes - overtimeMinutes : 0n,
+      regularMinutes: unresolvedWorkedPool || breakTimeNeededShiftIds.length ? null :
+        paidMinutes > overtimeMinutes ? paidMinutes - overtimeMinutes : 0n,
       overtimeMinutes,
       grossCents,
       scheduledForecastCents,
       scheduledMinutes,
       incomplete,
       missingRuleTags: missingTags,
+      breakTimeNeededShiftIds,
+      forecastBreakTimeNeededShiftIds,
+      overtimePoolConflict,
       components,
       shiftCalculations: includedWorked,
       estimatedNetCents: netBreakdown ? netBreakdown.estimatedNetCents : null,
@@ -1544,7 +1848,8 @@ export function calculatePeriodSummary(
     combinedGrossCents,
     combinedScheduledForecastCents,
     combinedPaidMinutes,
-    combinedEstimatedNetCents: anyNetEnabled ? combinedEstimatedNetCents : null,
+    combinedEstimatedNetCents: anyNetEnabled && !jobSummaries.some(j => j.breakTimeNeededShiftIds.length ||
+      (j.overtimePoolConflict && j.paidMinutes > 0n)) ? combinedEstimatedNetCents : null,
     incomplete: anyIncomplete,
     missingRuleCount,
     overlapWarnings,

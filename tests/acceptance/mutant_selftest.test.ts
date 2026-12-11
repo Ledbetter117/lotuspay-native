@@ -230,8 +230,8 @@ const realCompare: CompareFn = (job, allJobs, allShifts, actualCents) => {
     actualCents,
   });
   return {
-    expectedCents: res.expectedCents,
-    differenceCents: res.differenceCents,
+    expectedCents: res.expectedCents!,
+    differenceCents: res.differenceCents!,
     topCauseTitle: res.likelyCauses[0]?.title ?? '',
   };
 };

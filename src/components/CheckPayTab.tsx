@@ -454,10 +454,11 @@ export const CheckPayTab: React.FC<CheckPayTabProps> = ({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="lotus-card-muted p-4">
               <p className="text-xs font-medium" style={{ color: 'var(--lotus-ink-muted)' }}>
-                Expected ({comparison.amountType} est.)
+                {comparison.knownGrossCents !== undefined ? 'Known gross subtotal' : `Expected (${comparison.amountType} est.)`}
               </p>
               <p className="font-display tabular-nums mt-1 text-2xl font-bold" data-testid="check-pay-expected">
-                {formatCents(comparison.expectedCents)}
+                {comparison.knownGrossCents !== undefined ? formatCents(comparison.knownGrossCents) :
+                  comparison.expectedCents === null ? 'Pending' : formatCents(comparison.expectedCents)}
               </p>
               {expectedContext && (
                 <p className="mt-0.5 text-[11px]" style={{ color: 'var(--lotus-ink-muted)' }}>
@@ -494,14 +495,14 @@ export const CheckPayTab: React.FC<CheckPayTabProps> = ({
             >
               <p className="text-xs font-semibold">Difference</p>
               <p className="font-display tabular-nums mt-1 text-2xl font-extrabold" data-testid="check-pay-diff">
-                {formatCents(comparison.differenceCents, { showPlus: true })}
+                {comparison.differenceCents === null ? 'Pending' : formatCents(comparison.differenceCents, { showPlus: true })}
               </p>
             </div>
           </div>
 
           <p className="text-sm leading-relaxed">{comparison.summaryText}</p>
 
-          {comparison.differenceCents === 0n ? (
+          {comparison.differenceCents === null || (comparison.differenceCents === 0n && comparison.incompleteExpected) ? null : comparison.differenceCents === 0n ? (
             <div
               className="flex items-center gap-2.5 rounded-2xl p-3.5 text-sm font-semibold"
               style={{

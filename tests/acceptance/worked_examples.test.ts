@@ -337,7 +337,7 @@ describe('Canonical Multi-Employer Nursing Pay Worked Examples', () => {
     expect(result.expectedCents).toBe(44800n);
     expect(result.actualCents).toBe(44000n);
     expect(result.differenceCents).toBe(-800n);
-    expect(formatCents(result.differenceCents)).toBe('−$8.00');
+    expect(formatCents(result.differenceCents!)).toBe('−$8.00');
     expect(result.likelyCauses[0]?.title).toContain('Charge');
     expect(result.likelyCauses[0]?.title).toContain('$8.00');
     expect(result.summaryText.toLowerCase()).not.toContain('employer error');
@@ -543,7 +543,12 @@ describe('Extended Multi-Employer Nursing Pay Scenarios', () => {
       const eveMins = cPol.components.find((c) => c.label === 'Evening')?.minutes ?? 0n;
       const ngtMins = cPol.components.find((c) => c.label === 'Night')?.minutes ?? 0n;
       expect(cPol.paidMinutes).toBe(690n); // 11.5h
-      expect(eveMins + ngtMins, `policy=${policy}`).toBe(690n); // NEVER 720n (12h)!
+      if (policy === 'non_window_first') {
+        // Both windows occupy the same priority tier at different rates. Its duration cannot assign the break.
+        expect(cPol.breakTimeNeeded).toBe(true);
+        const timed = calculateShift({ ...shift30m, timedBreaks: [{ offsetMinutes: 120, minutes: 30 }] }, jPol);
+        expect(timed.components.filter(c => c.category === 'differential').reduce((v, c) => v + c.minutes, 0n)).toBe(690n);
+      } else expect(eveMins + ngtMins, `policy=${policy}`).toBe(690n);
     }
 
     // 2. Single Evening window (15:00-23:00) on 07:00-19:30 shift with 30m break:
@@ -780,9 +785,9 @@ describe('Extended Multi-Employer Nursing Pay Scenarios', () => {
       basis: 'earned_month',
       yearMonth: '2026-12',
     });
-    // Dec has 3 shifts (36h) + full workweek crossed 40h on Dec 3 -> 8h OT ($220) preserved!
+    // December includes seven hours of the November 30 overnight shift at $55/hour, plus eight OT hours.
     expect(earnedDec.jobs[0]!.overtimeMinutes).toBe(480n);
-    expect(earnedDec.jobs[0]!.grossCents).toBe(3n * 66000n + 22000n); // $1,980 + $220 = $2,200.00
+    expect(earnedDec.jobs[0]!.grossCents).toBe(258500n);
   });
 
   it('Separates worked vs scheduled shifts, skips cancelled shifts, detects overlaps, and handles optional net', () => {
@@ -981,6 +986,7 @@ describe('Hardening & Regulatory Precision Suite (FLSA, 8-and-80, CA § 510/§ 5
         startTime: i % 2 === 0 ? '19:00' : '07:00',
         endTime: i % 2 === 0 ? '07:00' : '19:00',
         unpaidBreakMinutes: 30,
+        timedBreaks: [{ offsetMinutes: 240, minutes: 30 }],
         tags: [],
         status: 'worked',
       })

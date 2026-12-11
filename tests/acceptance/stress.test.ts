@@ -317,6 +317,10 @@ function buildSixEmployerYearDataset(): { jobs: Job[]; shifts: Shift[]; paycheck
 describe('Dev & Stress Test Suite (Scale, Calendar Boundaries, Fuzzing, Cadences)', () => {
   it('computes 364 shifts across 6 employers × 24 monthly views (12 Earned + 12 Paid) in < 500ms with exact cent conservation', () => {
     const { jobs, shifts } = buildSixEmployerYearDataset();
+    // Known break times make the allocation into independently queried calendar months determinate.
+    for (const shift of shifts) if (shift.unpaidBreakMinutes && shift.endTime < shift.startTime) {
+      shift.timedBreaks = [{ offsetMinutes: 300, minutes: shift.unpaidBreakMinutes }];
+    }
     const netProfile: NetProfile = {
       enabled: true,
       filingStatus: 'single',
