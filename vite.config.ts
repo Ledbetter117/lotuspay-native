@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig } from 'vitest/config';
 import type { Plugin } from 'vite';
@@ -8,6 +8,7 @@ import tailwindcss from '@tailwindcss/vite';
 
 function lotusPwaOfflinePlugin(): Plugin {
   let outDir = 'dist';
+  let publicDir = resolve(process.cwd(), 'public');
   let buildHash = 'dev';
 
   return {
@@ -15,6 +16,7 @@ function lotusPwaOfflinePlugin(): Plugin {
     apply: 'build',
     configResolved(cfg) {
       outDir = cfg.build.outDir;
+      publicDir = cfg.publicDir;
     },
     generateBundle(_options, bundle) {
       // Relative URLs make the precache manifest work seamlessly at '/' AND GitHub Pages sub-paths ('/lotuspay/')!
@@ -26,12 +28,27 @@ function lotusPwaOfflinePlugin(): Plugin {
         'apple-touch-icon.png',
         'icon-192.png',
         'icon-512.png',
+        'OFL-1.1.txt',
+        'THIRD-PARTY-NOTICES.txt',
+        'PRIVACY.txt',
       ]);
-      const hashInput: string[] = [];
+
+      // Hash the ACTUAL byte contents of all emitted bundles + static precached public assets (B-07)
+      const hasher = createHash('sha256');
+      const hashedBundleFiles = new Set<string>();
 
       for (const fileName of Object.keys(bundle).sort()) {
         if (fileName.endsWith('.map')) continue;
-        hashInput.push(fileName);
+        const entry = bundle[fileName]!;
+        hasher.update(`bundle:${fileName}\0`);
+        if (entry.type === 'chunk') {
+          hasher.update(entry.code);
+        } else {
+          hasher.update(entry.source);
+        }
+        hasher.update('\0');
+        hashedBundleFiles.add(fileName.replace(/^\/+/, ''));
+
         // Precache all JS/CSS bundles + Latin woff2 fonts (avoid 70+ unused non-Latin/legacy woff stampede!)
         const isCoreBundle = fileName.endsWith('.js') || fileName.endsWith('.css');
         const isLatinWoff2 = fileName.includes('-latin-') && fileName.endsWith('.woff2');
@@ -40,7 +57,19 @@ function lotusPwaOfflinePlugin(): Plugin {
         }
       }
 
-      buildHash = createHash('sha256').update(hashInput.join('|')).digest('hex').slice(0, 10);
+      // Hash static precached public assets + pre-stamped sw.js so manifest/icon/license/SW updates rotate CACHE_NAME
+      const publicCandidates = [...urls, 'sw.js'].sort();
+      for (const relPath of publicCandidates) {
+        if (relPath === './' || hashedBundleFiles.has(relPath)) continue;
+        const absPath = resolve(publicDir, relPath);
+        if (existsSync(absPath)) {
+          hasher.update(`public:${relPath}\0`);
+          hasher.update(readFileSync(absPath));
+          hasher.update('\0');
+        }
+      }
+
+      buildHash = hasher.digest('hex').slice(0, 10);
       this.emitFile({
         type: 'asset',
         fileName: 'precache-manifest.json',

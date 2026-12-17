@@ -1,9 +1,13 @@
-# PR Guard Overwatch requests owner review on sensitive pay-math, storage, PWA, and CI paths.
+# PR Guard Overwatch requests owner review on sensitive pay-math, storage, native iOS, distribution, conformance, PWA, and CI paths.
 
-# Critical pay math, local storage, PWA offline caching & CI guards:
+# Critical pay math, local storage, PWA offline caching, native iOS, distribution & CI guards:
 /src/engine/            @Ledbetter117
 /src/storage/           @Ledbetter117
 /public/sw.js           @Ledbetter117
 /vite.config.ts         @Ledbetter117
 /index.html             @Ledbetter117
+/ios/                   @Ledbetter117
+/distribution/          @Ledbetter117
+/conformance/           @Ledbetter117
+/scripts/               @Ledbetter117
 /.github/               @Ledbetter117

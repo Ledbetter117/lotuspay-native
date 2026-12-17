@@ -33,6 +33,7 @@ import {
   type ViewBasis,
 } from './engine';
 import {
+  exportRawRescueBackup,
   loadAppState,
   persistThemeHint,
   saveAppState,
@@ -40,6 +41,7 @@ import {
   triggerBackupDownload,
   wipeAllLocalData,
 } from './storage/store';
+import type { OfflineCacheStatus } from './storage/diagnostics';
 import { CheckPayTab } from './components/CheckPayTab';
 import { JobDetailModal } from './components/JobDetailModal';
 import { JobsTab } from './components/JobsTab';
@@ -47,14 +49,158 @@ import { LotusLogo } from './components/LotusArt';
 import { OverviewTab } from './components/OverviewTab';
 import { ProfileSettingsTab } from './components/ProfileSettingsTab';
 import { ShiftModal } from './components/ShiftModal';
+import { useDialogFocusTrap } from './components/useDialogFocusTrap';
 
 type TabId = 'overview' | 'jobs' | 'check' | 'profile';
+type RecoveryAction = 'load_demo' | 'start_fresh';
 
 interface ToastMessage {
   text: string;
   undoLabel?: string;
   onUndo?: () => void;
 }
+
+type UndoEntry =
+  | { kind: 'shift'; item: Shift; index: number }
+  | { kind: 'paycheck'; item: PaycheckRecord; index: number };
+
+const MAX_UNDO_STACK = 10;
+
+async function verifyOfflineCacheStatus(): Promise<OfflineCacheStatus> {
+  if (
+    typeof window === 'undefined' ||
+    typeof navigator === 'undefined' ||
+    !('serviceWorker' in navigator) ||
+    typeof caches === 'undefined'
+  ) {
+    return 'unavailable';
+  }
+  const regState = window.__lotusSwRegState;
+  if (regState === 'failed' || regState === 'unsupported') {
+    return 'unavailable';
+  }
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (!reg) {
+      return regState === 'pending' ? 'caching' : 'unavailable';
+    }
+    const hasActiveController = Boolean(reg.active && navigator.serviceWorker.controller);
+    if (hasActiveController) {
+      const cacheNames = (await caches.keys()).filter((k) => k.startsWith('lotuspay-cache-'));
+      const scope = reg.scope || `${window.location.origin}/`;
+      const rootHref = new URL('./', scope).href;
+      const indexHref = new URL('index.html', scope).href;
+      for (const name of cacheNames) {
+        const cache = await caches.open(name);
+        const indexRes = await cache.match(indexHref);
+        const rootRes = await cache.match(rootHref);
+        const indexHtml = (indexRes?.headers.get('content-type') || '').toLowerCase().includes('text/html');
+        const rootHtml = (rootRes?.headers.get('content-type') || '').toLowerCase().includes('text/html');
+        if (!indexRes?.ok || !rootRes?.ok || !indexHtml || !rootHtml) continue;
+        const keys = await cache.keys();
+        const hasJs = keys.some((req) => req.url.endsWith('.js'));
+        const hasCss = keys.some((req) => req.url.endsWith('.css'));
+        if (hasJs && hasCss) {
+          return 'ready';
+        }
+      }
+      return reg.installing || reg.waiting ? 'caching' : 'unavailable';
+    }
+    if (reg.installing || reg.waiting) {
+      return 'caching';
+    }
+    return 'unavailable';
+  } catch {
+    return 'unavailable';
+  }
+}
+
+interface RecoveryConfirmDialogProps {
+  action: RecoveryAction;
+  busy: boolean;
+  onExportRawRescue: () => Promise<void>;
+  onCancel: () => void;
+  onConfirm: () => Promise<void>;
+}
+
+const RecoveryConfirmDialog: React.FC<RecoveryConfirmDialogProps> = ({
+  action,
+  busy,
+  onExportRawRescue,
+  onCancel,
+  onConfirm,
+}) => {
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const cancelBtnRef = useRef<HTMLButtonElement | null>(null);
+  useDialogFocusTrap(dialogRef, cancelBtnRef, onCancel);
+
+  const actionLabel =
+    action === 'load_demo' ? 'Overwrite & Load Example Week' : 'Overwrite & Start Fresh';
+  const actionVerb =
+    action === 'load_demo' ? 'Loading the example week' : 'Starting fresh';
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="recovery-confirm-title"
+      aria-describedby="recovery-confirm-desc"
+      data-testid="recovery-confirm-dialog"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !busy) onCancel();
+      }}
+    >
+      <div ref={dialogRef} className="lotus-card w-full max-w-md space-y-4 p-5 sm:p-6">
+        <h2 id="recovery-confirm-title" className="font-display text-lg font-bold">
+          Overwrite preserved local record?
+        </h2>
+        <p
+          id="recovery-confirm-desc"
+          className="text-xs leading-relaxed"
+          style={{ color: 'var(--lotus-ink-muted)' }}
+        >
+          LotusPay is in <strong>read-only recovery mode</strong> so your unreadable local data
+          stays untouched. {actionVerb} will permanently replace that preserved record on this
+          device. Export a Raw Rescue Backup first if you want to keep a copy.
+        </p>
+        <div className="flex flex-col gap-2">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void onExportRawRescue()}
+            data-testid="recovery-dialog-rescue-btn"
+            className="lotus-btn-secondary w-full px-4 py-2.5 text-xs"
+          >
+            Export Raw Rescue Backup (JSON)
+          </button>
+          <div className="flex justify-end gap-2 pt-1">
+            <button
+              ref={cancelBtnRef}
+              type="button"
+              disabled={busy}
+              onClick={onCancel}
+              data-testid="recovery-confirm-cancel-btn"
+              className="lotus-btn-secondary px-4 py-2 text-xs"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void onConfirm()}
+              data-testid="recovery-confirm-proceed-btn"
+              className="touch-target rounded-xl px-4 py-2 text-xs font-bold text-white"
+              style={{ backgroundColor: '#B91C1C' }}
+            >
+              {busy ? 'Saving…' : actionLabel}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 const THEME_META_COLORS: Record<ThemeId, string> = {
   'lotus-dawn': '#B32266',
@@ -128,19 +274,23 @@ function computeWindowForLatestShift(
 export const App: React.FC = () => {
   const [state, setState] = useState<AppStateData | null>(null);
   const stateRef = useRef<AppStateData | null>(null);
+  const confirmedRevisionRef = useRef<number>(0);
+  const conflictPendingRef = useRef<boolean>(false);
+  const mutationEpochRef = useRef<number>(0);
+  const persistQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const recordTsRef = useRef<number>(0);
   const [storageMode, setStorageMode] = useState<'indexeddb' | 'localstorage' | 'memory'>('indexeddb');
   const [readOnlyRecovery, setReadOnlyRecovery] = useState(false);
   const readOnlyRecoveryRef = useRef(false);
   const [storageWarning, setStorageWarning] = useState<string | null>(null);
+  const [pendingRecoveryAction, setPendingRecoveryAction] = useState<RecoveryAction | null>(null);
+  const [recoveryConfirmBusy, setRecoveryConfirmBusy] = useState(false);
   const [activeTab, setActiveTab] = useState<TabId>('overview');
   const [isOnline, setIsOnline] = useState<boolean>(
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
-  const [swReady, setSwReady] = useState<boolean>(
-    typeof navigator !== 'undefined' && 'serviceWorker' in navigator
-      ? Boolean(navigator.serviceWorker.controller)
-      : false
-  );
+  const [swStatus, setSwStatus] = useState<OfflineCacheStatus>('caching');
+  const swReady = swStatus === 'ready';
   const [lastLightTheme, setLastLightTheme] = useState<ThemeId>('lotus-dawn');
 
   // Period view controls (defaulting cleanly to the canonical demo week)
@@ -158,6 +308,7 @@ export const App: React.FC = () => {
   const [focusedJobId, setFocusedJobId] = useState<string | null>(null);
   const [openBlankJobSignal, setOpenBlankJobSignal] = useState(0);
   const [toast, setToast] = useState<ToastMessage | null>(null);
+  const undoStackRef = useRef<UndoEntry[]>([]);
 
   const showToast = useCallback((msg: string | ToastMessage) => {
     setToast(typeof msg === 'string' ? { text: msg } : msg);
@@ -166,7 +317,10 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (!toast) return;
     const ms = toast.onUndo ? 6000 : 3500;
-    const t = window.setTimeout(() => setToast(null), ms);
+    const t = window.setTimeout(() => {
+      undoStackRef.current = [];
+      setToast(null);
+    }, ms);
     return () => window.clearTimeout(t);
   }, [toast]);
 
@@ -194,6 +348,10 @@ export const App: React.FC = () => {
       .then((res) => {
         if (!mounted) return;
         stateRef.current = res.state;
+        confirmedRevisionRef.current = res.state.revision ?? 0;
+        mutationEpochRef.current += 1;
+        conflictPendingRef.current = false;
+        recordTsRef.current = res.recordTimestamp ?? 0;
         readOnlyRecoveryRef.current = res.readOnlyRecovery;
         setState(res.state);
         setStorageMode(res.storageMode);
@@ -216,6 +374,9 @@ export const App: React.FC = () => {
         if (!mounted) return;
         const fallback = createEmptyState();
         stateRef.current = fallback;
+        confirmedRevisionRef.current = 0;
+        mutationEpochRef.current += 1;
+        conflictPendingRef.current = false;
         readOnlyRecoveryRef.current = true;
         setState(fallback);
         setStorageMode('memory');
@@ -229,20 +390,31 @@ export const App: React.FC = () => {
     };
   }, [jumpWindowToState]);
 
-  // Cross-tab synchronization (ORANGE-02)
+  // Cross-tab synchronization (ORANGE-02, LP-09, LP-47)
   useEffect(() => {
     return subscribeCrossTabSync(() => {
       void loadAppState()
         .then((res) => {
-          const curRev = stateRef.current?.revision ?? 0;
+          const curRev = confirmedRevisionRef.current;
+          const curTs = recordTsRef.current;
           const nextRev = res.state.revision ?? 0;
-          if (nextRev > curRev && !res.readOnlyRecovery) {
+          const nextTs = res.recordTimestamp ?? 0;
+          const isNewer = nextRev > curRev || (nextRev === curRev && nextTs > curTs);
+          if (isNewer && !res.readOnlyRecovery) {
             stateRef.current = res.state;
+            confirmedRevisionRef.current = nextRev;
+            mutationEpochRef.current += 1;
+            recordTsRef.current = nextTs;
             readOnlyRecoveryRef.current = false;
+            undoStackRef.current = [];
             setState(res.state);
             setStorageMode(res.storageMode);
             setReadOnlyRecovery(false);
             setStorageWarning(res.warning ?? null);
+            if (res.state.jobs.length === 0) {
+              setSelectedJobDetailId(null);
+              setFocusedJobId(null);
+            }
             showToast('Synced latest changes from another LotusPay tab.');
           }
         })
@@ -250,30 +422,71 @@ export const App: React.FC = () => {
     });
   }, [showToast]);
 
-  // Online / offline & Service Worker readiness listeners (CS-19)
+  // Online / offline & honest Service Worker cache readiness listeners (CS-19, B-04b)
   useEffect(() => {
+    let active = true;
     const onOnline = () => setIsOnline(true);
     const onOffline = () => setIsOnline(false);
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
 
-    let swCleanup: (() => void) | undefined;
+    const refreshSwStatus = () => {
+      void verifyOfflineCacheStatus().then((status) => {
+        if (active) setSwStatus(status);
+      });
+    };
+
+    const onSwEvent = () => refreshSwStatus();
+    window.addEventListener('lotuspay:sw-status-change', onSwEvent);
+    refreshSwStatus();
+
+    const workerCleanups: Array<() => void> = [];
     if ('serviceWorker' in navigator) {
-      const onControllerChange = () => setSwReady(Boolean(navigator.serviceWorker.controller));
-      navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
-      void navigator.serviceWorker.ready
+      navigator.serviceWorker.addEventListener('controllerchange', onSwEvent);
+      workerCleanups.push(() =>
+        navigator.serviceWorker.removeEventListener('controllerchange', onSwEvent)
+      );
+
+      void navigator.serviceWorker
+        .getRegistration()
         .then((reg) => {
-          if (reg.active) setSwReady(true);
+          if (!active || !reg) return;
+          const watchWorker = (w: ServiceWorker | null) => {
+            if (!w) return;
+            const onState = () => refreshSwStatus();
+            w.addEventListener('statechange', onState);
+            workerCleanups.push(() => w.removeEventListener('statechange', onState));
+          };
+          watchWorker(reg.installing);
+          watchWorker(reg.waiting);
+          watchWorker(reg.active);
+          const onUpdateFound = () => {
+            watchWorker(reg.installing);
+            refreshSwStatus();
+          };
+          reg.addEventListener('updatefound', onUpdateFound);
+          workerCleanups.push(() => reg.removeEventListener('updatefound', onUpdateFound));
+          refreshSwStatus();
         })
-        .catch(() => undefined);
-      swCleanup = () =>
-        navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
+        .catch(() => {
+          if (active) setSwStatus('unavailable');
+        });
     }
 
+    // Never stay stuck on "Caching" forever if registration stalls or SW is absent (B-04b)
+    const settleTimer = window.setTimeout(() => {
+      void verifyOfflineCacheStatus().then((status) => {
+        if (active) setSwStatus(status === 'ready' ? 'ready' : 'unavailable');
+      });
+    }, 8000);
+
     return () => {
+      active = false;
+      window.clearTimeout(settleTimer);
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
-      swCleanup?.();
+      window.removeEventListener('lotuspay:sw-status-change', onSwEvent);
+      for (const fn of workerCleanups) fn();
     };
   }, []);
 
@@ -299,9 +512,115 @@ export const App: React.FC = () => {
     }
   }, []);
 
-  // Centralized side-effect-safe persistence outside React state updaters (ORANGE-01, CS-01)
+  // Centralized side-effect-safe persistence outside React state updaters (ORANGE-01, CS-01, LP-47, BLUE-NEW-01)
   const commitNextState = useCallback(
-    (nextRaw: AppStateData, options?: { allowDuringRecovery?: boolean }): boolean => {
+    (nextRaw: AppStateData): boolean => {
+      if (readOnlyRecoveryRef.current) {
+        setStorageWarning(
+          'Read-only recovery mode is active so your previous record stays untouched. Restore a JSON backup or wipe in Profile before saving new edits.'
+        );
+        showToast('Read-only recovery active — restore or wipe in Profile to save.');
+        return false;
+      }
+
+      if (conflictPendingRef.current) {
+        showToast('Syncing newer changes from another tab — repeat your edit in a moment.');
+        return false;
+      }
+
+      const prevRev = Math.max(stateRef.current?.revision ?? 0, confirmedRevisionRef.current);
+      const next: AppStateData = {
+        ...nextRaw,
+        revision: Math.max(prevRev, nextRaw.revision ?? 0) + 1,
+      };
+      const enqueuedEpoch = mutationEpochRef.current;
+      stateRef.current = next;
+      recordTsRef.current = Date.now();
+      setState(next);
+
+      const step = async () => {
+        // BLUE-NEW-01: Abort stale queued writes after a conflict, external sync, or recovery switch
+        if (
+          conflictPendingRef.current ||
+          enqueuedEpoch !== mutationEpochRef.current ||
+          readOnlyRecoveryRef.current
+        ) {
+          return;
+        }
+
+        const res = await saveAppState(next, {
+          expectedBaseRevision: confirmedRevisionRef.current,
+        });
+
+        if (res.conflict) {
+          // LP-47 + BLUE-NEW-01: Hold barrier until persisted latest state finishes reconciling
+          conflictPendingRef.current = true;
+          mutationEpochRef.current += 1;
+          try {
+            const latest = await loadAppState();
+            stateRef.current = latest.state;
+            confirmedRevisionRef.current = latest.state.revision ?? 0;
+            recordTsRef.current = latest.recordTimestamp ?? Date.now();
+            readOnlyRecoveryRef.current = latest.readOnlyRecovery;
+            undoStackRef.current = [];
+            setState(latest.state);
+            setStorageMode(latest.storageMode);
+            setReadOnlyRecovery(latest.readOnlyRecovery);
+            if (latest.state.jobs.length === 0) {
+              setSelectedJobDetailId(null);
+              setFocusedJobId(null);
+            }
+            setStorageWarning(
+              latest.warning ??
+                res.error ??
+                'Another LotusPay tab saved newer changes. Synced latest data so nothing was overwritten.'
+            );
+            showToast('Synced newer changes from another tab — repeat your edit if needed.');
+          } catch {
+            setStorageWarning(
+              res.error ??
+                'Another LotusPay tab saved newer changes. Reload this tab to sync the latest data.'
+            );
+          } finally {
+            conflictPendingRef.current = false;
+          }
+          return;
+        }
+
+        if (!res.ok) {
+          setStorageWarning(
+            res.error ??
+              'Could not save changes to device storage. Export a JSON backup in Profile right away!'
+          );
+          showToast('Warning: change could not be saved locally!');
+        } else {
+          confirmedRevisionRef.current = res.revision ?? next.revision ?? confirmedRevisionRef.current;
+          if (res.recordTimestamp !== undefined) {
+            recordTsRef.current = Math.max(recordTsRef.current, res.recordTimestamp);
+          }
+          if (res.revision !== undefined && stateRef.current && stateRef.current.revision === next.revision) {
+            stateRef.current = { ...stateRef.current, revision: res.revision };
+          }
+          if (res.persistedTo === 'indexeddb' || res.persistedTo === 'localstorage') {
+            setStorageMode(res.persistedTo);
+          }
+          setStorageWarning(null);
+        }
+      };
+
+      persistQueueRef.current = persistQueueRef.current.then(step, step);
+      return true;
+    },
+    [showToast]
+  );
+
+  // Async persistence for recovery-capable operations (LP-07, B-02b):
+  // NEVER clears readOnlyRecovery synchronously before saveAppState resolves with ok === true!
+  const commitNextStateAsync = useCallback(
+    async (
+      nextRaw: AppStateData,
+      options?: { allowDuringRecovery?: boolean }
+    ): Promise<boolean> => {
       if (readOnlyRecoveryRef.current && !options?.allowDuringRecovery) {
         setStorageWarning(
           'Read-only recovery mode is active so your previous record stays untouched. Restore a JSON backup or wipe in Profile before saving new edits.'
@@ -315,28 +634,33 @@ export const App: React.FC = () => {
         ...nextRaw,
         revision: Math.max(prevRev, nextRaw.revision ?? 0) + 1,
       };
-      stateRef.current = next;
-      setState(next);
 
-      if (options?.allowDuringRecovery && readOnlyRecoveryRef.current) {
-        readOnlyRecoveryRef.current = false;
-        setReadOnlyRecovery(false);
+      const res = await saveAppState(next, { forceOverwrite: Boolean(options?.allowDuringRecovery) });
+      if (!res.ok) {
+        // Keep readOnlyRecovery === true if persistence failed! (B-02b)
+        setStorageWarning(
+          res.error ??
+            'Could not save changes to device storage. Export a JSON backup in Profile right away!'
+        );
+        showToast('Warning: change could not be saved locally!');
+        return false;
       }
 
-      void saveAppState(next).then((res) => {
-        if (!res.ok) {
-          setStorageWarning(
-            res.error ??
-              'Could not save changes to device storage. Export a JSON backup in Profile right away!'
-          );
-          showToast('Warning: change could not be saved locally!');
-        } else {
-          if (res.persistedTo === 'indexeddb' || res.persistedTo === 'localstorage') {
-            setStorageMode(res.persistedTo);
-          }
-          setStorageWarning(null);
-        }
-      });
+      const committed: AppStateData =
+        res.revision !== undefined ? { ...next, revision: res.revision } : next;
+      stateRef.current = committed;
+      confirmedRevisionRef.current = committed.revision ?? 0;
+      mutationEpochRef.current += 1;
+      conflictPendingRef.current = false;
+      recordTsRef.current = res.recordTimestamp ?? Date.now();
+      readOnlyRecoveryRef.current = false;
+      undoStackRef.current = [];
+      setState(committed);
+      setReadOnlyRecovery(false);
+      if (res.persistedTo === 'indexeddb' || res.persistedTo === 'localstorage') {
+        setStorageMode(res.persistedTo);
+      }
+      setStorageWarning(null);
       return true;
     },
     [showToast]
@@ -478,6 +802,44 @@ export const App: React.FC = () => {
     setShiftModalOpen(true);
   }, []);
 
+  // Bounded multi-item Undo stack so rapid double-deletes never drop earlier shifts/checks (LP-49)
+  const handleUndoLast = useCallback(() => {
+    const stack = undoStackRef.current;
+    if (stack.length === 0) {
+      setToast(null);
+      return;
+    }
+    const entry = stack[stack.length - 1]!;
+    undoStackRef.current = stack.slice(0, -1);
+
+    if (entry.kind === 'shift') {
+      persistUpdate((prev) => {
+        if (prev.shifts.some((s) => s.id === entry.item.id)) return prev;
+        const nextShifts = [...prev.shifts];
+        nextShifts.splice(Math.min(entry.index, nextShifts.length), 0, entry.item);
+        return { ...prev, shifts: nextShifts };
+      });
+    } else {
+      persistUpdate((prev) => {
+        if (prev.paychecks.some((p) => p.id === entry.item.id)) return prev;
+        const nextPaychecks = [...prev.paychecks];
+        nextPaychecks.splice(Math.min(entry.index, nextPaychecks.length), 0, entry.item);
+        return { ...prev, paychecks: nextPaychecks };
+      });
+    }
+
+    const remaining = undoStackRef.current.length;
+    if (remaining > 0) {
+      showToast({
+        text: `Restored (${remaining} more undo available).`,
+        undoLabel: 'Undo',
+        onUndo: handleUndoLast,
+      });
+    } else {
+      setToast(null);
+    }
+  }, [persistUpdate, showToast]);
+
   const handleDeleteShift = useCallback(
     (shiftId: string) => {
       const current = stateRef.current;
@@ -490,25 +852,22 @@ export const App: React.FC = () => {
         shifts: prev.shifts.filter((s) => s.id !== shiftId),
       }));
       if (!saved) return;
+      const nextStack: UndoEntry[] = [
+        ...undoStackRef.current,
+        { kind: 'shift' as const, item: removed, index: idx },
+      ].slice(-MAX_UNDO_STACK);
+      undoStackRef.current = nextStack;
       showToast({
-        text: 'Shift removed.',
+        text: nextStack.length > 1 ? `${nextStack.length} items removed.` : 'Shift removed.',
         undoLabel: 'Undo',
-        onUndo: () => {
-          persistUpdate((prev) => {
-            if (prev.shifts.some((s) => s.id === removed.id)) return prev;
-            const nextShifts = [...prev.shifts];
-            nextShifts.splice(Math.min(idx, nextShifts.length), 0, removed);
-            return { ...prev, shifts: nextShifts };
-          });
-          setToast(null);
-        },
+        onUndo: handleUndoLast,
       });
     },
-    [persistUpdate, showToast]
+    [handleUndoLast, persistUpdate, showToast]
   );
 
   const handleSaveJob = useCallback(
-    (job: Job) => {
+    (job: Job): boolean => {
       const saved = persistUpdate((prev) => {
         const exists = prev.jobs.some((j) => j.id === job.id);
         const jobs = exists ? prev.jobs.map((j) => (j.id === job.id ? job : j)) : [...prev.jobs, job];
@@ -517,6 +876,7 @@ export const App: React.FC = () => {
         return { ...prev, jobs, isDemoData: false };
       });
       if (saved) showToast(`Saved ${job.name}.`);
+      return saved;
     },
     [persistUpdate, showToast]
   );
@@ -564,21 +924,18 @@ export const App: React.FC = () => {
         paychecks: prev.paychecks.filter((p) => p.id !== id),
       }));
       if (!saved) return;
+      const nextStack: UndoEntry[] = [
+        ...undoStackRef.current,
+        { kind: 'paycheck' as const, item: removed, index: idx },
+      ].slice(-MAX_UNDO_STACK);
+      undoStackRef.current = nextStack;
       showToast({
-        text: 'Saved check removed.',
+        text: nextStack.length > 1 ? `${nextStack.length} items removed.` : 'Saved check removed.',
         undoLabel: 'Undo',
-        onUndo: () => {
-          persistUpdate((prev) => {
-            if (prev.paychecks.some((p) => p.id === removed.id)) return prev;
-            const nextPaychecks = [...prev.paychecks];
-            nextPaychecks.splice(Math.min(idx, nextPaychecks.length), 0, removed);
-            return { ...prev, paychecks: nextPaychecks };
-          });
-          setToast(null);
-        },
+        onUndo: handleUndoLast,
       });
     },
-    [persistUpdate, showToast]
+    [handleUndoLast, persistUpdate, showToast]
   );
 
   const handleChangeTheme = useCallback(
@@ -624,24 +981,27 @@ export const App: React.FC = () => {
   );
 
   const handleImportBackup = useCallback(
-    (jsonText: string) => {
+    async (jsonText: string): Promise<boolean> => {
       const restored = importAppStateJsonString(jsonText);
-      commitNextState(restored, { allowDuringRecovery: true });
+      const saved = await commitNextStateAsync(restored, { allowDuringRecovery: true });
+      if (!saved) return false;
       setSelectedJobDetailId(null);
       setFocusedJobId(null);
       // Automatically jump to the restored backup's latest shift period (TKT-002!)
       jumpWindowToState(restored);
       showToast('Backup restored safely.');
+      return true;
     },
-    [commitNextState, jumpWindowToState, showToast]
+    [commitNextStateAsync, jumpWindowToState, showToast]
   );
 
-  const handleLoadDemo = useCallback(() => {
+  const executeLoadDemo = useCallback(async (): Promise<boolean> => {
     const demo = createDemoState();
     const withTheme: AppStateData = stateRef.current
       ? { ...demo, theme: stateRef.current.theme }
       : demo;
-    commitNextState(withTheme, { allowDuringRecovery: true });
+    const saved = await commitNextStateAsync(withTheme, { allowDuringRecovery: true });
+    if (!saved) return false;
     setSelectedJobDetailId(null);
     setFocusedJobId(null);
     setBasis('pay_period');
@@ -650,43 +1010,108 @@ export const App: React.FC = () => {
     setWindowEnd(DEMO_DEFAULT_WEEK_END);
     setYearMonth(DEMO_DEFAULT_MONTH);
     showToast('Example nurse week loaded.');
-  }, [commitNextState, showToast]);
+    return true;
+  }, [commitNextStateAsync, showToast]);
 
-  const handleWipeAllData = useCallback(() => {
+  const handleLoadDemo = useCallback(async (): Promise<boolean> => {
+    // LP-07: Require explicit confirmation before overwriting a preserved corrupt record!
+    if (readOnlyRecoveryRef.current) {
+      setPendingRecoveryAction('load_demo');
+      return false;
+    }
+    return executeLoadDemo();
+  }, [executeLoadDemo]);
+
+  const handleWipeAllData = useCallback(async (): Promise<boolean> => {
     const theme = stateRef.current?.theme ?? 'lotus-dawn';
-    void wipeAllLocalData(theme).then(({ state: empty, saveResult }) => {
-      stateRef.current = empty;
-      readOnlyRecoveryRef.current = false;
-      setState(empty);
-      setReadOnlyRecovery(false);
-      setSelectedJobDetailId(null);
-      setFocusedJobId(null);
-      setBasis('pay_period');
-      jumpWindowToState(empty);
-      if (saveResult.persistedTo === 'indexeddb' || saveResult.persistedTo === 'localstorage') {
-        setStorageMode(saveResult.persistedTo);
-      }
-      setStorageWarning(saveResult.ok ? null : saveResult.error ?? null);
-      showToast('All local data wiped.');
-    });
+    const { state: empty, saveResult } = await wipeAllLocalData(theme);
+    if (!saveResult.ok) {
+      // LP-09 & B-02b: Never clear readOnlyRecovery or falsely toast wiped if persistence failed!
+      setStorageWarning(
+        saveResult.error ?? 'Could not wipe local data — device storage is full or blocked.'
+      );
+      showToast('Warning: could not wipe local data on this device.');
+      return false;
+    }
+    stateRef.current = empty;
+    confirmedRevisionRef.current = saveResult.revision ?? empty.revision ?? 0;
+    mutationEpochRef.current += 1;
+    conflictPendingRef.current = false;
+    recordTsRef.current = Date.now();
+    readOnlyRecoveryRef.current = false;
+    undoStackRef.current = [];
+    setState(empty);
+    setReadOnlyRecovery(false);
+    setSelectedJobDetailId(null);
+    setFocusedJobId(null);
+    setBasis('pay_period');
+    jumpWindowToState(empty);
+    if (saveResult.persistedTo === 'indexeddb' || saveResult.persistedTo === 'localstorage') {
+      setStorageMode(saveResult.persistedTo);
+    }
+    setStorageWarning(null);
+    showToast('All local data wiped.');
+    return true;
   }, [jumpWindowToState, showToast]);
 
-  const handleStartFreshFromDemo = useCallback(() => {
+  const executeStartFresh = useCallback(async (): Promise<boolean> => {
     const theme = stateRef.current?.theme ?? 'lotus-dawn';
-    void wipeAllLocalData(theme).then(({ state: empty }) => {
-      stateRef.current = empty;
-      readOnlyRecoveryRef.current = false;
-      setState(empty);
-      setReadOnlyRecovery(false);
-      setSelectedJobDetailId(null);
-      setFocusedJobId(null);
-      setBasis('pay_period');
-      jumpWindowToState(empty);
-      setOpenBlankJobSignal((n) => n + 1);
-      handleTabChange('jobs');
-      showToast('Started fresh — add your first job.');
-    });
+    const { state: empty, saveResult } = await wipeAllLocalData(theme);
+    if (!saveResult.ok) {
+      // B-02b: Check saveResult & keep recovery fenced if write fails!
+      setStorageWarning(
+        saveResult.error ?? 'Could not clear local data — device storage is full or blocked.'
+      );
+      showToast('Warning: could not clear local data on this device.');
+      return false;
+    }
+    stateRef.current = empty;
+    confirmedRevisionRef.current = saveResult.revision ?? empty.revision ?? 0;
+    mutationEpochRef.current += 1;
+    conflictPendingRef.current = false;
+    recordTsRef.current = Date.now();
+    readOnlyRecoveryRef.current = false;
+    undoStackRef.current = [];
+    setState(empty);
+    setReadOnlyRecovery(false);
+    setSelectedJobDetailId(null);
+    setFocusedJobId(null);
+    setBasis('pay_period');
+    jumpWindowToState(empty);
+    if (saveResult.persistedTo === 'indexeddb' || saveResult.persistedTo === 'localstorage') {
+      setStorageMode(saveResult.persistedTo);
+    }
+    setStorageWarning(null);
+    setOpenBlankJobSignal((n) => n + 1);
+    handleTabChange('jobs');
+    showToast('Started fresh — add your first job.');
+    return true;
   }, [handleTabChange, jumpWindowToState, showToast]);
+
+  const handleStartFreshFromDemo = useCallback(async (): Promise<boolean> => {
+    // LP-07: Require explicit confirmation before overwriting a preserved corrupt record!
+    if (readOnlyRecoveryRef.current) {
+      setPendingRecoveryAction('start_fresh');
+      return false;
+    }
+    return executeStartFresh();
+  }, [executeStartFresh]);
+
+  const handleConfirmRecoveryAction = useCallback(async () => {
+    const action = pendingRecoveryAction;
+    if (!action) return;
+    setRecoveryConfirmBusy(true);
+    try {
+      if (action === 'load_demo') {
+        await executeLoadDemo();
+      } else {
+        await executeStartFresh();
+      }
+      setPendingRecoveryAction(null);
+    } finally {
+      setRecoveryConfirmBusy(false);
+    }
+  }, [executeLoadDemo, executeStartFresh, pendingRecoveryAction]);
 
   const handleAddFirstJob = useCallback(() => {
     setOpenBlankJobSignal((n) => n + 1);
@@ -716,7 +1141,7 @@ export const App: React.FC = () => {
     { id: 'profile', label: 'Profile', icon: SlidersHorizontal },
   ];
 
-  const isModalOpen = shiftModalOpen || Boolean(selectedJobDetail);
+  const isModalOpen = shiftModalOpen || Boolean(selectedJobDetail) || Boolean(pendingRecoveryAction);
   const isDark = state.theme === 'moonlit-lotus';
 
   return (
@@ -850,9 +1275,10 @@ export const App: React.FC = () => {
               onDeleteShift={handleDeleteShift}
               onSelectJobDetail={handleSelectJobDetail}
               onAddFirstJob={handleAddFirstJob}
-              onLoadDemo={handleLoadDemo}
-              onStartFresh={handleStartFreshFromDemo}
+              onLoadDemo={() => void handleLoadDemo()}
+              onStartFresh={() => void handleStartFreshFromDemo()}
               isDemoData={state.isDemoData}
+              readOnlyRecovery={readOnlyRecovery}
             />
           )}
 
@@ -887,11 +1313,13 @@ export const App: React.FC = () => {
               storageMode={storageMode}
               isOnline={isOnline}
               swReady={swReady}
+              swStatus={swStatus}
               readOnlyRecovery={readOnlyRecovery}
               onChangeTheme={handleChangeTheme}
               onChangeDefaultState={handleChangeDefaultState}
               onUpdateNetProfile={handleUpdateNetProfile}
               onExportBackup={() => triggerBackupDownload(state)}
+              onExportRawRescue={exportRawRescueBackup}
               onImportBackup={handleImportBackup}
               onLoadDemo={handleLoadDemo}
               onWipeAllData={handleWipeAllData}
@@ -958,6 +1386,23 @@ export const App: React.FC = () => {
         />
       )}
 
+      {pendingRecoveryAction && (
+        <RecoveryConfirmDialog
+          action={pendingRecoveryAction}
+          busy={recoveryConfirmBusy}
+          onExportRawRescue={async () => {
+            const ok = await exportRawRescueBackup();
+            showToast(
+              ok
+                ? 'Raw rescue backup downloaded to your device.'
+                : 'No stored local record was found to rescue.'
+            );
+          }}
+          onCancel={() => setPendingRecoveryAction(null)}
+          onConfirm={handleConfirmRecoveryAction}
+        />
+      )}
+
       {/* Toast Notification with optional Undo + dismiss */}
       {toast && (
         <div
@@ -986,7 +1431,10 @@ export const App: React.FC = () => {
           )}
           <button
             type="button"
-            onClick={() => setToast(null)}
+            onClick={() => {
+              undoStackRef.current = [];
+              setToast(null);
+            }}
             aria-label="Dismiss notification"
             className="touch-target inline-flex items-center justify-center rounded-full opacity-80 hover:opacity-100"
           >

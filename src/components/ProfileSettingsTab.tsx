@@ -16,11 +16,13 @@ import {
   buildSafeDiagnosticSummary,
   copyTextToClipboard,
   LOTUSPAY_APP_VERSION,
+  type OfflineCacheStatus,
 } from '../storage/diagnostics';
 import {
   centsToPlainDecimal,
   getStateInfo,
   parseDollarsToCents,
+  REFERENCE_STATE_TAX_YEAR,
   sanitizeCurrencyInput,
   US_STATES,
   type AppStateData,
@@ -35,14 +37,16 @@ interface ProfileSettingsTabProps {
   storageMode: 'indexeddb' | 'localstorage' | 'memory';
   isOnline: boolean;
   swReady: boolean;
+  swStatus: OfflineCacheStatus;
   readOnlyRecovery: boolean;
   onChangeTheme: (theme: ThemeId) => void;
   onChangeDefaultState: (stateCode: string) => void;
   onUpdateNetProfile: (profile: NetProfile) => void;
   onExportBackup: () => void;
-  onImportBackup: (jsonText: string) => void;
-  onLoadDemo: () => void;
-  onWipeAllData: () => void;
+  onExportRawRescue: () => Promise<boolean>;
+  onImportBackup: (jsonText: string) => Promise<boolean>;
+  onLoadDemo: () => Promise<boolean>;
+  onWipeAllData: () => Promise<boolean>;
 }
 
 const FILING_SUGGESTED_FED_BPS: Record<NetProfile['filingStatus'], { label: string; bps: number }> = {
@@ -112,11 +116,13 @@ export const ProfileSettingsTab: React.FC<ProfileSettingsTabProps> = ({
   storageMode,
   isOnline,
   swReady,
+  swStatus,
   readOnlyRecovery,
   onChangeTheme,
   onChangeDefaultState,
   onUpdateNetProfile,
   onExportBackup,
+  onExportRawRescue,
   onImportBackup,
   onLoadDemo,
   onWipeAllData,
@@ -157,7 +163,11 @@ export const ProfileSettingsTab: React.FC<ProfileSettingsTabProps> = ({
   }, [state.jobs, state.netProfile.perJobDeductions]);
 
   const stateInfo = getStateInfo(state.defaultState);
-  const activeJobs = state.jobs.filter((j) => !j.archived);
+  // LP-46: Keep archived job deductions visible & editable in Profile alongside active jobs
+  const orderedJobs = [
+    ...state.jobs.filter((j) => !j.archived),
+    ...state.jobs.filter((j) => j.archived),
+  ];
   const suggestedFed = FILING_SUGGESTED_FED_BPS[state.netProfile.filingStatus];
 
   const handleFileImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -171,9 +181,14 @@ export const ProfileSettingsTab: React.FC<ProfileSettingsTabProps> = ({
         return;
       }
       const text = await file.text();
-      onImportBackup(text);
-      setImportError('');
-      setStatusMessage(`Restored backup from "${file.name}".`);
+      const saved = await onImportBackup(text);
+      if (saved) {
+        setImportError('');
+        setStatusMessage(`Restored backup from "${file.name}".`);
+      } else {
+        setStatusMessage('');
+        setImportError('Could not save restored backup to device storage.');
+      }
     } catch (err) {
       setStatusMessage('');
       setImportError(
@@ -236,9 +251,11 @@ export const ProfileSettingsTab: React.FC<ProfileSettingsTabProps> = ({
 
   const networkSummary = !isOnline
     ? 'Offline mode'
-    : swReady
+    : swStatus === 'ready'
       ? 'Online (offline-ready)'
-      : 'Online (caching for offline…)';
+      : swStatus === 'caching'
+        ? 'Online (caching for offline…)'
+        : 'Online (offline cache unavailable)';
 
   return (
     <div className="space-y-5">
@@ -308,7 +325,8 @@ export const ProfileSettingsTab: React.FC<ProfileSettingsTabProps> = ({
       <section className="lotus-card p-5">
         <h2 className="font-display text-lg font-bold">Default Work State</h2>
         <p className="mt-1 text-xs" style={{ color: 'var(--lotus-ink-muted)' }}>
-          Pre-fills new jobs with your state&apos;s overtime rule and reference withholding rate.
+          Pre-fills new jobs with your state&apos;s overtime rule and approximate{' '}
+          {REFERENCE_STATE_TAX_YEAR} reference withholding rate.
         </p>
         <div className="mt-3 max-w-sm">
           <label htmlFor="profile-state" className="sr-only">
@@ -337,6 +355,21 @@ export const ProfileSettingsTab: React.FC<ProfileSettingsTabProps> = ({
           <strong style={{ color: 'var(--lotus-ink)' }}>{stateInfo.name}:</strong>{' '}
           {stateInfo.overtimeNote}
         </p>
+        {stateInfo.dailyOvertimeNotice && (
+          <div
+            role="note"
+            data-testid="state-daily-ot-notice"
+            className="mt-2.5 flex items-start gap-2 rounded-xl border p-3 text-xs leading-relaxed"
+            style={{
+              backgroundColor: 'var(--lotus-warning-bg)',
+              borderColor: 'var(--lotus-warning-border)',
+              color: 'var(--lotus-warning-ink)',
+            }}
+          >
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <p>{stateInfo.dailyOvertimeNotice}</p>
+          </div>
+        )}
       </section>
 
       {/* 3. Optional Estimated Take-Home (Net) Profile */}
@@ -346,7 +379,8 @@ export const ProfileSettingsTab: React.FC<ProfileSettingsTabProps> = ({
             <h2 className="font-display text-lg font-bold">Optional Take-Home Estimate (Net)</h2>
             <p className="mt-0.5 text-xs" style={{ color: 'var(--lotus-ink-muted)' }}>
               Gross pay works 100% without this. Turn on only if you want a rough take-home preview
-              (estimate only — not tax or CPA advice).
+              using approximate {REFERENCE_STATE_TAX_YEAR} reference rates (estimate only — not
+              employer payroll, legal, or tax/CPA advice).
             </p>
           </div>
           <button
@@ -491,10 +525,10 @@ export const ProfileSettingsTab: React.FC<ProfileSettingsTabProps> = ({
               </p>
             )}
 
-            {activeJobs.length > 0 && (
+            {orderedJobs.length > 0 && (
               <div className="space-y-2.5">
                 <h3 className="font-display text-sm font-bold">Per-job paycheck deductions</h3>
-                {activeJobs.map((job) => {
+                {orderedJobs.map((job) => {
                   const ded = getJobDeductionSafe(state.netProfile.perJobDeductions, job.id);
                   const draft = Object.prototype.hasOwnProperty.call(deductionDrafts, job.id)
                     ? deductionDrafts[job.id]!
@@ -506,10 +540,24 @@ export const ProfileSettingsTab: React.FC<ProfileSettingsTabProps> = ({
                   return (
                     <div
                       key={job.id}
+                      data-testid={`deduction-row-${job.id}`}
                       className="lotus-card-muted grid gap-2 p-3.5 text-xs sm:grid-cols-4 sm:items-center"
                     >
-                      <span className="font-bold">{job.name}</span>
-                      <div>
+                      <span className="min-w-0 break-words [overflow-wrap:anywhere] font-bold">
+                        {job.name}
+                        {job.archived && (
+                          <span
+                            className="ml-1.5 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                            style={{
+                              backgroundColor: 'var(--lotus-surface)',
+                              color: 'var(--lotus-ink-muted)',
+                            }}
+                          >
+                            Archived
+                          </span>
+                        )}
+                      </span>
+                      <div className="min-w-0">
                         <label
                           htmlFor={`ret-${job.id}`}
                           className="block text-[11px]"
@@ -674,26 +722,47 @@ export const ProfileSettingsTab: React.FC<ProfileSettingsTabProps> = ({
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <p>
               <strong>Read-only recovery mode:</strong> your previous stored record could not be
-              parsed, so LotusPay left it untouched. Restore a JSON backup below or wipe local data
-              to begin saving changes again.
+              parsed, so LotusPay left it untouched. Export a raw rescue backup first, then restore
+              a JSON backup below or wipe local data to begin saving changes again.
             </p>
           </div>
         )}
 
         <div className="flex flex-wrap gap-2.5">
-          <button
-            type="button"
-            onClick={() => {
-              onExportBackup();
-              setImportError('');
-              setStatusMessage('Downloaded JSON backup to your device.');
-            }}
-            data-testid="export-backup-btn"
-            className="lotus-btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-xs"
-          >
-            <Download className="h-4 w-4" aria-hidden="true" />
-            Export JSON Backup
-          </button>
+          {readOnlyRecovery ? (
+            <button
+              type="button"
+              onClick={async () => {
+                const ok = await onExportRawRescue();
+                if (ok) {
+                  setImportError('');
+                  setStatusMessage('Downloaded raw rescue backup of your stored record.');
+                } else {
+                  setStatusMessage('');
+                  setImportError('No stored raw record was found to rescue.');
+                }
+              }}
+              data-testid="export-backup-btn"
+              className="lotus-btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-xs"
+            >
+              <Download className="h-4 w-4" aria-hidden="true" />
+              Export Raw Rescue Backup (JSON)
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                onExportBackup();
+                setImportError('');
+                setStatusMessage('Downloaded JSON backup to your device.');
+              }}
+              data-testid="export-backup-btn"
+              className="lotus-btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-xs"
+            >
+              <Download className="h-4 w-4" aria-hidden="true" />
+              Export JSON Backup
+            </button>
+          )}
 
           <label
             htmlFor="backup-file-input"
@@ -713,11 +782,13 @@ export const ProfileSettingsTab: React.FC<ProfileSettingsTabProps> = ({
 
           <button
             type="button"
-            onClick={() => {
-              onLoadDemo();
-              setImportError('');
-              setStatusMessage('Loaded example nurse week ($1,494.75).');
-              setConfirmWipe(false);
+            onClick={async () => {
+              const loaded = await onLoadDemo();
+              if (loaded) {
+                setImportError('');
+                setStatusMessage('Loaded example nurse week ($1,494.75).');
+                setConfirmWipe(false);
+              }
             }}
             className="lotus-btn-secondary inline-flex items-center gap-2 px-4 py-2.5 text-xs"
           >
@@ -775,11 +846,16 @@ export const ProfileSettingsTab: React.FC<ProfileSettingsTabProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    onWipeAllData();
+                  onClick={async () => {
+                    const wiped = await onWipeAllData();
                     setConfirmWipe(false);
-                    setImportError('');
-                    setStatusMessage('All local data cleared.');
+                    if (wiped) {
+                      setImportError('');
+                      setStatusMessage('All local data cleared.');
+                    } else {
+                      setStatusMessage('');
+                      setImportError('Could not wipe local data — device storage is full or blocked.');
+                    }
                   }}
                   data-testid="wipe-data-confirm-btn"
                   className="touch-target rounded-xl px-4 py-2 text-xs font-bold text-white"
@@ -833,8 +909,9 @@ export const ProfileSettingsTab: React.FC<ProfileSettingsTabProps> = ({
               </h3>
               <p className="mt-0.5 text-xs leading-relaxed" style={{ color: 'var(--lotus-ink-muted)' }}>
                 Copy a privacy-safe diagnostic summary to send when reporting an issue. It includes
-                ONLY app version, theme, device type, and counts —{' '}
-                <strong>never your hospital names, pay rates, or dollar amounts</strong>.
+                ONLY app version, theme, default state, device/viewport, storage/offline status, net
+                estimator toggle, and counts —{' '}
+                <strong>never your hospital names, pay rates, shift notes, or dollar amounts</strong>.
               </p>
             </div>
           </div>
@@ -849,6 +926,7 @@ export const ProfileSettingsTab: React.FC<ProfileSettingsTabProps> = ({
                   storageMode,
                   isOnline,
                   swReady,
+                  swStatus,
                   readOnlyRecovery,
                 });
                 const ok = await copyTextToClipboard(text);
@@ -898,10 +976,76 @@ export const ProfileSettingsTab: React.FC<ProfileSettingsTabProps> = ({
                 storageMode,
                 isOnline,
                 swReady,
+                swStatus,
                 readOnlyRecovery,
               })}
             </pre>
           )}
+
+        </div>
+      </section>
+
+      {/* 6. About, Non-Payroll Disclaimer, Safari Storage Notice & Open-Source Licenses */}
+      <section className="lotus-card space-y-3 p-5" data-testid="about-disclaimer-card">
+        <h2 className="font-display text-lg font-bold">
+          About, Disclaimer &amp; Open-Source Licenses
+        </h2>
+        <p className="text-xs leading-relaxed" style={{ color: 'var(--lotus-ink-muted)' }}>
+          <strong style={{ color: 'var(--lotus-ink)' }}>Personal estimator only:</strong> LotusPay
+          is not employer payroll software, legal advice, or tax/CPA advice. It is provided{' '}
+          <strong>&ldquo;AS IS&rdquo;</strong> under the MIT License without warranty of any kind.
+          Always verify final wages, overtime, and withholdings against your employer&apos;s
+          official pay stub and wage policy.
+        </p>
+        <p
+          data-testid="safari-itp-notice"
+          className="rounded-xl p-3 text-xs leading-relaxed"
+          style={{
+            backgroundColor: 'var(--lotus-surface-muted)',
+            color: 'var(--lotus-ink-muted)',
+          }}
+        >
+          <strong style={{ color: 'var(--lotus-ink)' }}>Safari 7-day storage notice:</strong> When
+          used inside a normal iPhone/macOS Safari browser tab (without{' '}
+          <strong>Add to Home Screen</strong>), Safari&apos;s Intelligent Tracking Prevention can
+          clear local website data after <strong>7 days without visiting the site</strong>. Install
+          LotusPay to your Home Screen and export a JSON backup periodically.
+        </p>
+        <p className="text-xs leading-relaxed" style={{ color: 'var(--lotus-ink-muted)' }}>
+          LotusPay is MIT-licensed. Bundled Inter &amp; Plus Jakarta Sans fonts use the SIL Open
+          Font License 1.1. Offline-cached legal notices:
+        </p>
+        <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs font-semibold">
+          <a
+            href="./OFL-1.1.txt"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-testid="ofl-license-link"
+            className="touch-target inline-flex items-center underline underline-offset-2"
+            style={{ color: 'var(--lotus-primary)' }}
+          >
+            SIL Open Font License 1.1
+          </a>
+          <a
+            href="./THIRD-PARTY-NOTICES.txt"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-testid="third-party-notices-link"
+            className="touch-target inline-flex items-center underline underline-offset-2"
+            style={{ color: 'var(--lotus-primary)' }}
+          >
+            Third-Party Notices
+          </a>
+          <a
+            href="./PRIVACY.txt"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-testid="privacy-policy-link"
+            className="touch-target inline-flex items-center underline underline-offset-2"
+            style={{ color: 'var(--lotus-primary)' }}
+          >
+            Privacy Policy
+          </a>
         </div>
       </section>
     </div>

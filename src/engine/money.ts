@@ -84,7 +84,11 @@ export function parseHoursToMinutes(raw: string): bigint {
   if (!match) {
     throw new RangeError(`Invalid hours string: "${raw}"`);
   }
-  const whole = BigInt(match[1]!);
+  const wholeStr = match[1]!;
+  if (wholeStr.length > 6) {
+    throw new RangeError(`Hours string exceeds safe bound: "${raw}"`);
+  }
+  const whole = BigInt(wholeStr);
   const frac = match[2] ?? '';
   if (frac.length > 4) {
     throw new RangeError(`Hours string exceeds 4 decimal places: "${raw}"`);
@@ -171,12 +175,20 @@ export function computeWeightedOtPremiumCents(
  */
 export function sanitizeCurrencyInput(raw: string): string {
   const trimmed = raw.trim();
-  // Allow optional sign, optional $, then digits with optional thousands commas
-  const m = /^([+-])?\s*\$?\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d*))?$/.exec(trimmed);
+  // Allow optional ASCII +/- or Unicode minus (−, U+2212) and optional $, then either
+  // properly grouped US thousands / plain digits with optional decimal, or leading-dot fraction (.50 / $.50).
+  // Rejects European-decimal or mistyped commas ("40,50", "1,2,3") by returning trimmed unchanged.
+  const m = /^(?:([+\-\u2212])\s*\$?|\$\s*([+\-\u2212])?)?\s*(?:(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d*))?|\.(\d+))$/.exec(
+    trimmed
+  );
   if (!m) return trimmed;
-  const sign = m[1] ?? '';
-  const whole = m[2]!.replace(/,/g, '');
-  const frac = m[3];
+  const rawSign = m[1] ?? m[2] ?? '';
+  const sign = rawSign === '\u2212' ? '-' : rawSign;
+  if (m[5] !== undefined) {
+    return `${sign}0.${m[5]}`;
+  }
+  const whole = m[3]!.replace(/,/g, '');
+  const frac = m[4];
   return frac !== undefined && frac.length > 0 ? `${sign}${whole}.${frac}` : `${sign}${whole}`;
 }
 

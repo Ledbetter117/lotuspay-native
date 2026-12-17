@@ -18,6 +18,14 @@ public enum PayCalendar {
     public static func isPayrollDate(_ text: String) -> Bool { dayNumber(text) != nil }
 
     public static func dayNumber(_ text: String) -> Int? {
+        parseDayNumber(text, years: 1900...2200)
+    }
+
+    public static func marginDayNumber(_ text: String) -> Int? {
+        parseDayNumber(text, years: 1898...2202)
+    }
+
+    private static func parseDayNumber(_ text: String, years: ClosedRange<Int>) -> Int? {
         let bytes = Array(text.utf8)
         guard bytes.count == 10, bytes[4] == 45, bytes[7] == 45 else { return nil }
         func value(_ range: Range<Int>) -> Int? {
@@ -26,7 +34,7 @@ public enum PayCalendar {
             return digits.reduce(0) { $0 * 10 + Int($1 - 48) }
         }
         guard let y = value(0..<4), let m = value(5..<7), let d = value(8..<10),
-              (1900...2200).contains(y), (1...12).contains(m), (1...31).contains(d),
+              years.contains(y), (1...12).contains(m), (1...31).contains(d),
               let date = utc.date(from: DateComponents(year: y, month: m, day: d)),
               utc.component(.day, from: date) == d else { return nil }
         return Int(date.timeIntervalSince1970) / 86_400

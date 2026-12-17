@@ -12,7 +12,7 @@ import plistlib
 import re
 import sys
 import zipfile
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from importlib.metadata import version
 from pathlib import Path
 
@@ -31,8 +31,32 @@ def normalized_udid(value):
     return value.replace("-", "").lower()
 
 
+def _as_utc(value):
+    return value.astimezone(timezone.utc) if value.tzinfo else value.replace(tzinfo=timezone.utc)
+
+
+def device_matches_udid(device, udid):
+    serial = getattr(device, "serial", None)
+    if isinstance(serial, str) and serial:
+        return normalized_udid(serial) == normalized_udid(udid)
+    return bool(device.matches_udid(udid))
+
+
 def read_metadata(package, expected_bundle, udid):
     names = package.namelist()
+    seen = set()
+    for entry_name in names:
+        if (
+            not isinstance(entry_name, str)
+            or not entry_name
+            or entry_name.startswith(("/", "\\"))
+            or "\\" in entry_name
+            or re.match(r"^[A-Za-z]:", entry_name)
+            or any(part in ("", ".", "..") for part in entry_name.rstrip("/").split("/"))
+            or entry_name in seen
+        ):
+            raise ValueError(f"The IPA contains an unsafe or duplicate archive path: {entry_name}")
+        seen.add(entry_name)
     mains = [name for name in names if re.fullmatch(r"Payload/[^/]+\.app/Info\.plist", name)]
     if len(mains) != 1:
         raise ValueError("The IPA must contain exactly one top-level iOS app.")
@@ -52,17 +76,38 @@ def read_metadata(package, expected_bundle, udid):
         raise ValueError("The app lacks a build number.")
     if expected_bundle and bundle != expected_bundle:
         raise ValueError("The IPA bundle identifier differs from the expected identifier.")
-    if info.get("CFBundlePackageType") != "APPL" or "iPhoneOS" not in info.get("CFBundleSupportedPlatforms", []):
+    supported = info.get("CFBundleSupportedPlatforms", [])
+    if (
+        info.get("CFBundlePackageType") != "APPL"
+        or not isinstance(supported, list)
+        or "iPhoneOS" not in supported
+        or any(platform != "iPhoneOS" for platform in supported)
+    ):
         raise ValueError("The archive must contain a physical-device iOS app.")
     executable = info.get("CFBundleExecutable")
-    if not isinstance(executable, str) or not re.fullmatch(r"[^/\\]+", executable):
+    if (
+        not isinstance(executable, str)
+        or not executable.strip()
+        or executable in {".", ".."}
+        or ".." in executable
+        or not re.fullmatch(r"[^/\\]+", executable)
+    ):
         raise ValueError("The app lacks a valid executable name.")
     member(executable)
     member("_CodeSignature/CodeResources")
     profile = ProvisioningProfile(package.read(member("embedded.mobileprovision"))).plist
+    now = datetime.now(timezone.utc)
+    creation = profile.get("CreationDate")
+    if not isinstance(creation, datetime) or _as_utc(creation) > now + timedelta(days=1):
+        raise ValueError("The embedded provisioning profile has a missing or future creation date.")
     expiry = profile.get("ExpirationDate")
-    if not isinstance(expiry, datetime) or expiry.replace(tzinfo=timezone.utc) <= datetime.now(timezone.utc):
+    if not isinstance(expiry, datetime) or _as_utc(expiry) <= now:
         raise ValueError("The embedded provisioning profile has expired or has no expiry.")
+    if _as_utc(creation) >= _as_utc(expiry):
+        raise ValueError("The embedded provisioning profile creation date is not before its expiry.")
+    platforms = profile.get("Platform")
+    if not isinstance(platforms, list) or "iOS" not in platforms or any(platform != "iOS" for platform in platforms):
+        raise ValueError("The embedded provisioning profile is not scoped to iOS.")
     entitlements = profile.get("Entitlements", {})
     prefix, _, pattern = entitlements.get("application-identifier", "").partition(".")
     if prefix not in profile.get("ApplicationIdentifierPrefix", []) or not (
@@ -118,10 +163,14 @@ async def run(args):
     except (PyMobileDevice3Exception, OSError) as error:
         raise ValueError("Windows could not reach Apple's USB service. Open iMazing or install the Apple Mobile Device Service from iTunes for Windows.") from error
     print(f"USB devices connected: {len(devices)}.")
-    if args.udid and not any(device.matches_udid(args.udid) for device in devices):
-        raise ValueError("The selected device is absent from USB. Connect it with a data cable and unlock it.")
+    matched_device = None
+    if args.udid:
+        matched_device = next((device for device in devices if device_matches_udid(device, args.udid)), None)
+        if matched_device is None:
+            raise ValueError("The selected device is absent from USB. Connect it with a data cable and unlock it.")
     if args.install:
-        await transfer(data, identity, args.udid)
+        target_serial = getattr(matched_device, "serial", None)
+        await transfer(data, identity, target_serial if isinstance(target_serial, str) and target_serial else args.udid)
     else:
         print("Preflight only. No app was transferred.")
 

@@ -44,6 +44,7 @@ interface OverviewTabProps {
   onLoadDemo: () => void;
   onStartFresh: () => void;
   isDemoData: boolean;
+  readOnlyRecovery?: boolean;
 }
 
 const BASIS_TABS: readonly { id: ViewBasis; label: string }[] = [
@@ -79,6 +80,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = React.memo(
     onLoadDemo,
     onStartFresh,
     isDemoData,
+    readOnlyRecovery = false,
   }) => {
     const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
     const [jobFilterId, setJobFilterId] = useState<string>('all');
@@ -92,11 +94,23 @@ export const OverviewTab: React.FC<OverviewTabProps> = React.memo(
 
     const activeJobs = useMemo(() => jobs.filter((j) => !j.archived), [jobs]);
     const breakIds = new Set(summary.jobs.flatMap(j => [...j.breakTimeNeededShiftIds, ...j.forecastBreakTimeNeededShiftIds]));
-    const needsWorkedBreak = summary.jobs.some(j => j.breakTimeNeededShiftIds.length);
-    const needsWorkedPool = summary.jobs.some(j => j.overtimePoolConflict && j.paidMinutes > 0n);
+    const tagTimeIds = new Set([
+      ...summary.jobs.flatMap(j => j.tagTimeNeededShiftIds ?? []),
+      ...shifts.filter(s => s.status !== 'cancelled' && summary.shiftCalcById[s.id]?.tagTimeNeeded).map(s => s.id),
+    ]);
+    const baseRateIds = new Set([
+      ...summary.jobs.flatMap(j => j.baseRateNeededShiftIds ?? []),
+      ...shifts.filter(s => s.status !== 'cancelled' && summary.shiftCalcById[s.id]?.baseRateNeeded).map(s => s.id),
+    ]);
+    const needsWorkedBreak = summary.jobs.some(j => j.breakTimeNeededShiftIds.length > 0);
+    const needsWorkedTagTime = summary.jobs.some(j => (j.tagTimeNeededShiftIds?.length ?? 0) > 0);
+    const needsWorkedBaseRate = summary.jobs.some(j => (j.baseRateNeededShiftIds?.length ?? 0) > 0);
+    const needsWorkedPool = summary.jobs.some(j => Boolean(j.overtimePoolConflict && j.paidMinutes > 0n));
+    const needsKnownSubtotal = needsWorkedBreak || needsWorkedTagTime || needsWorkedBaseRate || needsWorkedPool;
     const poolIssues = [...new Set(summary.jobs.flatMap(j => j.overtimePoolConflict ? [j.overtimePoolConflict] : []))];
-    const incompleteForecast = summary.jobs.some(j => j.forecastBreakTimeNeededShiftIds.length ||
-      (j.overtimePoolConflict && j.scheduledMinutes > 0n));
+    const incompleteForecast =
+      summary.jobs.some(j => j.forecastBreakTimeNeededShiftIds.length > 0 || Boolean(j.overtimePoolConflict && j.scheduledMinutes > 0n)) ||
+      shifts.some(s => s.status === 'scheduled' && Boolean(summary.shiftCalcById[s.id]?.tagTimeNeeded || summary.shiftCalcById[s.id]?.baseRateNeeded));
 
     // Auto-clear stale jobFilterId if an archived job drops out of summary.jobs (P2-1)
     const activeFilterId =
@@ -171,7 +185,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = React.memo(
       }
     };
 
-    if (activeJobs.length === 0 && summary.jobs.length === 0) {
+    if (jobs.length === 0 && shifts.length === 0) {
       return (
         <section className="lotus-card mx-auto max-w-xl p-8 text-center" aria-label="Welcome empty state">
           <LotusEmptyIllustration />
@@ -199,6 +213,16 @@ export const OverviewTab: React.FC<OverviewTabProps> = React.memo(
               <Sparkles className="h-4 w-4" aria-hidden="true" />
               Load example week ($1,494.75)
             </button>
+            {readOnlyRecovery && (
+              <button
+                type="button"
+                onClick={onStartFresh}
+                data-testid="welcome-start-fresh-btn"
+                className="lotus-btn-secondary inline-flex items-center justify-center gap-2 px-5 py-3 text-sm"
+              >
+                Start fresh
+              </button>
+            )}
           </div>
         </section>
       );
@@ -220,16 +244,19 @@ export const OverviewTab: React.FC<OverviewTabProps> = React.memo(
             isCancelled ? 'lotus-card-muted border border-dashed' : isScheduled ? 'lotus-card border-dashed' : 'lotus-card'
           }`}
         >
-          <div className="flex items-start gap-3">
+          <div className="flex min-w-0 items-start gap-3">
             <span
               className="mt-1.5 h-3.5 w-3.5 shrink-0 rounded-full"
               style={{ backgroundColor: job.colorHex }}
               aria-hidden="true"
             />
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-display text-sm font-bold">{formatDateShort(shift.date)}</span>
-                <span className="text-xs font-semibold" style={{ color: 'var(--lotus-ink-muted)' }}>
+                <span
+                  className="min-w-0 break-words [overflow-wrap:anywhere] text-xs font-semibold"
+                  style={{ color: 'var(--lotus-ink-muted)' }}
+                >
                   {job.name}
                 </span>
                 {isScheduled && (
@@ -300,7 +327,15 @@ export const OverviewTab: React.FC<OverviewTabProps> = React.memo(
                 {isCancelled ? '$0.00' : formatCents(calc?.grossBeforeOtCents ?? 0n)}
               </p>
               <p className="text-xs" style={{ color: 'var(--lotus-ink-muted)' }}>
-                {isCancelled ? 'excluded' : calc?.breakTimeNeeded ? 'Known subtotal · break time needed' : shiftOtFootnote(job.overtimePolicy)}
+                {isCancelled
+                  ? 'excluded'
+                  : calc?.baseRateNeeded
+                    ? 'Known subtotal · base rate needed'
+                    : calc?.breakTimeNeeded
+                      ? 'Known subtotal · break time needed'
+                      : calc?.tagTimeNeeded
+                        ? 'Known subtotal · tag time needed'
+                        : shiftOtFootnote(job.overtimePolicy)}
               </p>
             </div>
             <div className="flex items-center gap-1.5">
@@ -480,7 +515,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = React.memo(
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="lotus-hero-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold">
                   <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
-                  {needsWorkedBreak || needsWorkedPool ? 'Known gross subtotal' : 'Gross pay (estimate)'}
+                  {needsKnownSubtotal ? 'Known gross subtotal' : 'Gross pay (estimate)'}
                 </span>
                 <span className="lotus-hero-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium">
                   <Clock className="h-3.5 w-3.5" aria-hidden="true" />
@@ -497,10 +532,19 @@ export const OverviewTab: React.FC<OverviewTabProps> = React.memo(
                     {formatCents(summary.combinedGrossCents)}
                   </p>
                   <p className="mt-1 text-xs sm:text-sm" style={{ color: 'var(--lotus-hero-sub)' }}>
-                    {needsWorkedPool ? 'Resolve the pooled employer’s overtime settings in Jobs to complete the estimate.' :
-                      needsWorkedBreak ? 'Add the flagged break time to complete this estimate.' : summary.incomplete
-                      ? 'Incomplete estimate — one or more shift tags have no rule set yet.'
-                      : 'All active pay rules applied. Tap any job below to see every line.'}
+                    {needsWorkedPool
+                      ? 'Resolve the pooled employer’s overtime settings in Jobs to complete the estimate.'
+                      : needsWorkedBaseRate
+                        ? 'Add an effective base rate covering the flagged shift dates in Jobs to complete this estimate.'
+                        : needsWorkedBreak
+                          ? 'Add the flagged break time to complete this estimate.'
+                          : needsWorkedTagTime
+                            ? 'Review the flagged overnight partial tag timing to complete this estimate.'
+                            : summary.missingRuleCount > 0
+                              ? 'Incomplete estimate — one or more shift tags have no rule set yet.'
+                              : summary.incomplete
+                                ? 'Known subtotal — resolve the flagged item below to complete this estimate.'
+                                : 'All active pay rules applied. Tap any job below to see every line.'}
                   </p>
                 </div>
 
@@ -561,7 +605,45 @@ export const OverviewTab: React.FC<OverviewTabProps> = React.memo(
               <p className="mt-1 text-sm">Edit the shift and add the time of each unpaid break.</p>
               {shifts.filter(s => breakIds.has(s.id)).map(s => (
                 <button type="button" key={s.id} onClick={() => onEditShift(s)}
-                  className="lotus-btn-secondary touch-target mt-2 mr-2 px-3 text-sm">
+                  className="lotus-btn-secondary touch-target mt-2 mr-2 max-w-full break-words [overflow-wrap:anywhere] px-3 text-left text-sm">
+                  {jobsById.get(s.jobId)?.name} · {formatDateShort(s.date)} · {formatClock12h(s.startTime)}
+                </button>
+              ))}
+            </div>
+          )}
+          {baseRateIds.size > 0 && (
+            <div role="alert" className="lotus-card p-4" data-testid="base-rate-banner">
+              <p className="font-bold">Base rate needed</p>
+              <p className="mt-1 text-sm">
+                One or more shifts occurred before the job&apos;s earliest effective base rate. Open the flagged job to add an effective base rate covering these dates.
+              </p>
+              {summary.jobs
+                .filter(j => (j.baseRateNeededShiftIds?.length ?? 0) > 0 || shifts.some(s => s.jobId === j.jobId && baseRateIds.has(s.id)))
+                .map(j => (
+                  <button
+                    type="button"
+                    key={j.jobId}
+                    onClick={() => onSelectJobDetail(j)}
+                    className="lotus-btn-secondary touch-target mt-2 mr-2 max-w-full break-words [overflow-wrap:anywhere] px-3 text-left text-sm"
+                  >
+                    {j.jobName}
+                  </button>
+                ))}
+            </div>
+          )}
+          {tagTimeIds.size > 0 && (
+            <div role="alert" className="lotus-card p-4" data-testid="tag-time-banner">
+              <p className="font-bold">Tag time needed</p>
+              <p className="mt-1 text-sm">
+                Overnight partial tags need full-shift or day-specific timing to complete this estimate. Edit the flagged shift to review its tag hours.
+              </p>
+              {shifts.filter(s => tagTimeIds.has(s.id)).map(s => (
+                <button
+                  type="button"
+                  key={s.id}
+                  onClick={() => onEditShift(s)}
+                  className="lotus-btn-secondary touch-target mt-2 mr-2 max-w-full break-words [overflow-wrap:anywhere] px-3 text-left text-sm"
+                >
                   {jobsById.get(s.jobId)?.name} · {formatDateShort(s.date)} · {formatClock12h(s.startTime)}
                 </button>
               ))}
@@ -641,7 +723,9 @@ export const OverviewTab: React.FC<OverviewTabProps> = React.memo(
                   {shareBars.map((bar) => (
                     <div key={bar.jobId} className="space-y-1">
                       <div className="flex items-baseline justify-between gap-2 text-xs">
-                        <span className="font-semibold">{bar.name}</span>
+                        <span className="min-w-0 flex-1 break-words [overflow-wrap:anywhere] font-semibold">
+                          {bar.name}
+                        </span>
                         <span className="tabular-nums whitespace-nowrap font-bold">
                           {bar.formatted}{' '}
                           <span className="font-medium" style={{ color: 'var(--lotus-ink-muted)' }}>
@@ -674,10 +758,10 @@ export const OverviewTab: React.FC<OverviewTabProps> = React.memo(
                   type="button"
                   onClick={() => onSelectJobDetail(js)}
                   data-testid={`job-card-${js.jobId}`}
-                  className="lotus-card group flex w-full flex-col justify-between p-4 text-left transition hover:-translate-y-0.5"
+                  className="lotus-card group flex w-full min-w-0 flex-col justify-between p-4 text-left transition hover:-translate-y-0.5"
                 >
-                  <div className="flex w-full items-start justify-between gap-3">
-                    <div className="flex min-w-0 items-start gap-3">
+                  <div className="flex w-full min-w-0 items-start justify-between gap-3">
+                    <div className="flex min-w-0 flex-1 items-start gap-3">
                       <span
                         className="mt-1 inline-block h-4 w-4 shrink-0 rounded-full ring-4"
                         style={{
@@ -686,9 +770,11 @@ export const OverviewTab: React.FC<OverviewTabProps> = React.memo(
                         }}
                         aria-hidden="true"
                       />
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <h3 className="font-display text-base font-bold">{js.jobName}</h3>
+                          <h3 className="font-display min-w-0 break-words [overflow-wrap:anywhere] text-base font-bold">
+                            {js.jobName}
+                          </h3>
                           {js.archived && (
                             <span
                               className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
@@ -701,7 +787,10 @@ export const OverviewTab: React.FC<OverviewTabProps> = React.memo(
                             </span>
                           )}
                         </div>
-                        <p className="text-xs" style={{ color: 'var(--lotus-ink-muted)' }}>
+                        <p
+                          className="break-words [overflow-wrap:anywhere] text-xs"
+                          style={{ color: 'var(--lotus-ink-muted)' }}
+                        >
                           {js.role || js.employer} · {formatMinutesAsHours(js.paidMinutes)} hrs
                           {js.overtimeMinutes > 0n &&
                             ` (${formatMinutesAsHours(js.overtimeMinutes)}h OT)`}
@@ -754,8 +843,17 @@ export const OverviewTab: React.FC<OverviewTabProps> = React.memo(
                             color: 'var(--lotus-warning-ink)',
                           }}
                         >
-                          {js.overtimePoolConflict ? 'Known subtotal · overtime settings needed' :
-                            js.breakTimeNeededShiftIds.length ? 'Known subtotal · break time needed' : `Incomplete (${js.missingRuleTags.join(', ')} unset)`}
+                          {js.overtimePoolConflict
+                            ? 'Known subtotal · overtime settings needed'
+                            : (js.baseRateNeededShiftIds?.length ?? 0) > 0
+                              ? 'Known subtotal · base rate needed'
+                              : js.breakTimeNeededShiftIds.length > 0
+                                ? 'Known subtotal · break time needed'
+                                : (js.tagTimeNeededShiftIds?.length ?? 0) > 0
+                                  ? 'Known subtotal · tag time needed'
+                                  : js.missingRuleTags.length > 0
+                                    ? `Incomplete (${js.missingRuleTags.join(', ')} unset)`
+                                    : 'Known subtotal · review pay rules'}
                         </span>
                       )}
                       {js.scheduledForecastCents > 0n && (
@@ -850,7 +948,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = React.memo(
                     type="button"
                     aria-pressed={activeFilterId === j.jobId}
                     onClick={() => setJobFilterId(j.jobId)}
-                    className="touch-target inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold"
+                    className="touch-target inline-flex max-w-full items-center gap-1.5 break-words [overflow-wrap:anywhere] rounded-full border px-3 py-1 text-left text-xs font-semibold"
                     style={{
                       borderColor:
                         activeFilterId === j.jobId ? j.colorHex : 'var(--lotus-control-border)',
@@ -860,11 +958,11 @@ export const OverviewTab: React.FC<OverviewTabProps> = React.memo(
                     }}
                   >
                     <span
-                      className="h-2.5 w-2.5 rounded-full"
+                      className="h-2.5 w-2.5 shrink-0 rounded-full"
                       style={{ backgroundColor: j.colorHex }}
                       aria-hidden="true"
                     />
-                    {j.jobName}
+                    <span className="min-w-0 break-words [overflow-wrap:anywhere]">{j.jobName}</span>
                   </button>
                 ))}
               </div>
@@ -874,8 +972,9 @@ export const OverviewTab: React.FC<OverviewTabProps> = React.memo(
               <div className="lotus-card p-6 text-center">
                 <p className="text-sm font-medium">No shifts logged in this window yet.</p>
                 <p className="mt-1 text-xs" style={{ color: 'var(--lotus-ink-muted)' }}>
-                  Tap &ldquo;Add Shift&rdquo; or use the arrows above to browse another week or
-                  month.
+                  {activeJobs.length === 0 && jobs.length > 0
+                    ? 'All jobs are archived. Use the arrows above to browse historical pay, or restore a job in Jobs & Rules.'
+                    : 'Tap “Add Shift” or use the arrows above to browse another week or month.'}
                 </p>
                 {hasAnyShiftsAnywhere && (
                   <button

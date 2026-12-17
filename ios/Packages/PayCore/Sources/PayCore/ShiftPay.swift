@@ -93,8 +93,14 @@ struct RuleValue {
 
     // Each unit is one 600,000th of a cent. All products here fit in the v1 rate bounds.
     func unitRate(_ base: Int64) -> Int64? {
-        if rule.kind == "tag_multiplier" || (isWindow && (multiplier ?? 0) > 10_000) {
+        if rule.kind == "tag_multiplier" {
             return multiplier.map { base * ($0 - 10_000) }
+        }
+        if isWindow {
+            if let m = multiplier, m > 10_000 { return base * (m - 10_000) }
+            if let r = rate { return r * 10_000 }
+            if let m = multiplier, m >= 10_000 { return 0 }
+            return nil
         }
         return rate.map { $0 * 10_000 }
     }
@@ -221,7 +227,9 @@ struct ShiftBuilder {
             let targets = Self.apportion(cohorts.map { $0.raw.reduce(0,+) }, target: total, denominator: timeline.count)
             for k in cohorts.indices {
                 cohorts[k].paid = targets[k]
-                cohorts[k].first = min(cohorts[k].range.upperBound, max(cohorts[k].range.lowerBound, cohorts[k].first))
+                let rawTotal = cohorts[k].raw[0] + cohorts[k].raw[1]
+                let nominal = rawTotal > 0 ? (cohorts[k].raw[0] * targets[k] + rawTotal / 2) / rawTotal : 0
+                cohorts[k].first = min(cohorts[k].range.upperBound, max(cohorts[k].range.lowerBound, nominal))
             }
         }
         // Non-window-first identifies a priority tier, not a time within a
@@ -275,15 +283,6 @@ struct ShiftBuilder {
             rules[k].rule.windowMode == "majority_shift" && !timeline.isEmpty &&
                 masks.reduce(0) { $0 + (($1 & (UInt64(1) << k)) != 0 ? 1 : 0) } * 2 >= timeline.count
         }
-        let proportionalTargets = explicit == nil && job.breakWindowPolicy == "proportional" ?
-            proportionalRuleMinutes(masks: masks, exactBits: exactBits, paid: total) : [:]
-        let rawRuleMinutes = rules.indices.map { k in
-            var counts = [0,0]
-            if !proportionalTargets.isEmpty {
-                for i in masks.indices where masks[i] & (UInt64(1) << k) != 0 { counts[side[i]] += 1 }
-            }
-            return counts
-        }
         var actualStart: Int?
         let zone = shift.timeZoneID.flatMap(TimeZone.init(identifier:))
         if let zone, let start = PayCalendar.clockMinutes(shift.startTime), let end = PayCalendar.clockMinutes(shift.endTime, allow2400:true) {
@@ -314,20 +313,6 @@ struct ShiftBuilder {
                         for (c, cohort) in cohorts.enumerated() where cohort.mask & (UInt64(1) << k) != 0 {
                             quantities[0] += firstPaid[c]
                             quantities[1] += cohort.paid - firstPaid[c]
-                        }
-                        if let target = proportionalTargets[k], target != quantities[0] + quantities[1] {
-                            // Preserve the policy's independently rounded window minutes. Allocate
-                            // any residual to the earliest eligible date, within its actual paid capacity.
-                            let firstLimit = min(rawRuleMinutes[k][0], dayPaid[0])
-                            let secondLimit = min(rawRuleMinutes[k][1], dayPaid[1])
-                            let low = max(0, target - secondLimit), high = min(target, firstLimit)
-                            if low <= high {
-                                quantities[0] = min(high, max(low, target - quantities[1]))
-                                quantities[1] = target - quantities[0]
-                            } else {
-                                issues.append("\(id): Proportional window allocation needs timed breaks for \(rule.rule.name).")
-                                continue
-                            }
                         }
                     }
                 } else if let t = matchingTag { quantities = [tagFirst[t], tagAllowance[t] - tagFirst[t]] }
@@ -478,16 +463,6 @@ struct ShiftBuilder {
         }
         for i in order.prefix(targetTotal - allocated.reduce(0,+)) { allocated[i] += 1 }
         return allocated
-    }
-
-    private func proportionalRuleMinutes(masks: [UInt64], exactBits: UInt64, paid: Int) -> [Int:Int] {
-        guard !masks.isEmpty else { return [:] }
-        let indices = setup.rules.indices.filter { exactBits & (UInt64(1) << $0) != 0 }
-        let counts = indices.map { k in masks.filter { $0 & (UInt64(1) << k) != 0 }.count }
-        let values = masks.allSatisfy { ($0 & exactBits).nonzeroBitCount <= 1 } && indices.count > 1 ?
-            Self.apportion(counts, target: paid, denominator: masks.count) :
-            counts.map { ($0 * paid + masks.count / 2) / masks.count }
-        return Dictionary(uniqueKeysWithValues: zip(indices, values))
     }
 
     private static func tagKey(_ text: String) -> String {

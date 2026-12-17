@@ -46,8 +46,18 @@ export function estimateJobNetPay(
   const hasOwnDed = Object.prototype.hasOwnProperty.call(netProfile.perJobDeductions, jobId);
   const jobDed = hasOwnDed ? netProfile.perJobDeductions[jobId] : undefined;
 
-  const num = typeof periodScaleNum === 'bigint' ? periodScaleNum : BigInt(Math.max(1, Math.round(periodScaleNum)));
-  const den = typeof periodScaleDen === 'bigint' ? periodScaleDen : BigInt(Math.max(1, Math.round(periodScaleDen)));
+  const num =
+    typeof periodScaleNum === 'bigint'
+      ? periodScaleNum
+      : Number.isFinite(periodScaleNum)
+        ? BigInt(Math.max(0, Math.round(periodScaleNum)))
+        : 0n;
+  const den =
+    typeof periodScaleDen === 'bigint'
+      ? periodScaleDen
+      : Number.isFinite(periodScaleDen)
+        ? BigInt(Math.max(1, Math.round(periodScaleDen)))
+        : 1n;
 
   const scaleFixed = (perPeriodCents: bigint): bigint =>
     perPeriodCents > 0n && num > 0n && den > 0n ? roundHalfUpDiv(perPeriodCents * num, den) : 0n;

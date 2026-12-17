@@ -22,6 +22,7 @@ import LotusReports
     @Published private(set) var generation = UUID()
     @Published private(set) var recoveryFiles: [URL] = []
     @Published private(set) var lastDiagnostic: SupportDiagnostic
+    @Published private(set) var diagnosticHistory: [SupportDiagnostic]
     @Published private(set) var diagnosticIsTemporary = false
     @Published var failure: String?
     private var database: LocalLedgerStore?
@@ -41,12 +42,15 @@ import LotusReports
                 build: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String)
         }
         diagnosticStore = store
-        lastDiagnostic = store?.load() ?? SupportDiagnostic()
+        let history = store?.loadHistory() ?? []
+        diagnosticHistory = history
+        lastDiagnostic = history.last ?? SupportDiagnostic()
     }
 
     func recordFailure(_ operation: SupportDiagnostic.Operation, _ error: Error) {
         let diagnostic = SupportDiagnostic(operation, error: error)
         lastDiagnostic = diagnostic
+        diagnosticHistory = Array((diagnosticHistory + [diagnostic]).suffix(SupportDiagnosticStore.maxHistory))
         diagnosticIsTemporary = diagnosticStore?.save(diagnostic) != true
     }
 
@@ -66,6 +70,10 @@ import LotusReports
             let store = try LocalLedgerStore(directory: directory)
             var saved = try store.load()
             #if DEBUG
+            if directory != nil, saved.jobs.isEmpty, ProcessInfo.processInfo.environment["LOTUSPAY_UI_TEST_FIXTURE"] == "stress" {
+                saved = SampleLedger.stress(today: PayrollDates.today())
+                try store.save(saved)
+            }
             if directory != nil, saved.jobs.isEmpty, ProcessInfo.processInfo.environment["LOTUSPAY_UI_TEST_FIXTURE"] == "shift" {
                 var job = PayJob(id: "test-job", name: "Test unit", employerGroupId: "test-employer",
                                  rateHistory: [PayRate(effectiveDate: "2000-01-01", baseRate: "40.00")])
@@ -151,28 +159,61 @@ struct RootView: View {
                         Label("Local records unavailable", systemImage: "lock")
                             .font(.title2.bold())
                         Text(error)
-                        Button("Retry", action: book.open).buttonStyle(.borderedProminent)
-                        SupportReportButton(diagnostic: book.lastDiagnostic, isTemporary: book.diagnosticIsTemporary)
+                        Button(action: book.open) {
+                            Text("Retry").foregroundStyle(PetalTheme(book.ledger.theme).onAccent)
+                        }.buttonStyle(.borderedProminent)
+                        SupportReportButton(diagnostic: book.lastDiagnostic, history: book.diagnosticHistory, isTemporary: book.diagnosticIsTemporary)
                         ForEach(book.recoveryFiles, id: \.self) { file in
-                            ShareLink("Save recovery copy in Files", item: file)
+                            ShareLink(recoveryLabel(for: file, in: book.recoveryFiles), item: file)
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading).padding()
-                }
+                }.petalChrome()
             } else {
                 ProgressView("Opening LotusPay")
             }
         }
         .task { book.open() }
+        .onChange(of: book.ledger.theme) { theme in
+            // UIKit-backed menu pickers keep the launch tint, so theme changes also go to the window.
+            let color = UIColor(PetalTheme(theme).accent)
+            UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).forEach { $0.tintColor = color }
+        }
         .alert("Couldn’t save the change", isPresented: Binding(
             get: { book.isReady && book.failure != nil }, set: { if !$0 { book.failure = nil } }
         )) { Button("OK") { book.failure = nil } } message: { Text(book.failure ?? "") }
+    }
+
+    private func recoveryLabel(for file: URL, in files: [URL]) -> String {
+        let name = file.lastPathComponent
+        if name.hasPrefix("PreImport-") {
+            return "Save pre-import copy in Files"
+        }
+        if name.hasPrefix("AutoSave-") {
+            let autoFiles = files.filter { $0.lastPathComponent.hasPrefix("AutoSave-") }
+            if let index = autoFiles.firstIndex(of: file) {
+                return "Save auto-save copy #\(index + 1) in Files"
+            }
+            return "Save auto-save copy in Files"
+        }
+        return "Save recovery copy in Files"
     }
 }
 
 enum Display {
     static func dollars(_ cents: Int64) -> String {
         let m = cents.magnitude
-        return (cents < 0 ? "−$" : "$") + String(m / 100) + "." + String(format: "%02d", Int(m % 100))
+        let whole = String(m / 100)
+        var grouped = ""
+        let count = whole.count
+        for (i, ch) in whole.enumerated() {
+            if i > 0 && (count - i) % 3 == 0 { grouped.append(",") }
+            grouped.append(ch)
+        }
+        return (cents < 0 ? "−$" : "$") + grouped + "." + String(format: "%02d", Int(m % 100))
+    }
+    static func money(_ raw: String, signed: Bool = true) -> String {
+        if let cents = PayMoney.cents(raw, signed: signed) { return dollars(cents) }
+        return "$" + raw
     }
     static func datePicker(_ label: String, value: Binding<String>) -> some View {
         DatePicker(label, selection: Binding(
@@ -196,24 +237,88 @@ enum Display {
     }
 }
 
+enum TextLimit {
+    static func clamp(_ text: String, maxUTF16: Int) -> String {
+        guard text.utf16.count > maxUTF16 else { return text }
+        var count = 0
+        var result = ""
+        for ch in text {
+            let size = ch.utf16.count
+            if count + size > maxUTF16 { break }
+            result.append(ch)
+            count += size
+        }
+        return result
+    }
+
+    static func binding(_ source: Binding<String>, maxUTF16: Int) -> Binding<String> {
+        Binding(
+            get: { source.wrappedValue },
+            set: { source.wrappedValue = clamp($0, maxUTF16: maxUTF16) }
+        )
+    }
+}
+
 struct PetalTheme {
-    let accent: Color, canvas: Color
+    let accent: Color, canvas: Color, bar: Color, onAccent: Color
     init(_ id: String) {
-        let colors: (Int, Int)
+        // Canvas and bar carry the theme across every screen; cards stay system white/black for text contrast.
+        let colors: (Int, Int, Int, Int)
         switch id {
-        case "lavender-lotus": colors = (0x654296, 0xF8F5FD)
-        case "jade-pond": colors = (0x10685D, 0xF1F8F6)
-        case "moonlit-lotus": colors = (0xF472B6, 0x140E1A)
-        default: colors = (0xA31B5B, 0xFDF7FA)
+        case "lavender-lotus": colors = (0x654296, 0xEDE5F8, 0xDCCFF1, 0xFFFFFF)
+        case "jade-pond": colors = (0x10685D, 0xE0F1EB, 0xC9E6DB, 0xFFFFFF)
+        case "moonlit-lotus": colors = (0xF472B6, 0x140E1A, 0x2A1B36, 0x180814)
+        default: colors = (0xA31B5B, 0xF9E6EF, 0xF2D0E1, 0xFFFFFF)
         }
         func color(_ rgb: Int) -> Color {
             Color(red: Double(rgb >> 16) / 255, green: Double((rgb >> 8) & 255) / 255, blue: Double(rgb & 255) / 255)
         }
         accent = color(colors.0)
         canvas = color(colors.1)
+        bar = color(colors.2)
+        onAccent = color(colors.3)
     }
     static let choices = [
         ("lotus-dawn", "Lotus Dawn"), ("lavender-lotus", "Lavender Lotus"),
         ("jade-pond", "Jade Pond"), ("moonlit-lotus", "Moonlit Lotus")
     ]
+}
+
+private struct PetalChrome: ViewModifier {
+    @EnvironmentObject var book: PayBook
+    func body(content: Content) -> some View {
+        let theme = PetalTheme(book.ledger.theme)
+        content
+            .scrollContentBackground(.hidden)
+            .background(theme.canvas)
+            .toolbarBackground(theme.bar, for: .tabBar)
+            .toolbarBackground(.visible, for: .tabBar)
+    }
+}
+
+extension View {
+    func petalChrome() -> some View { modifier(PetalChrome()) }
+}
+
+/// A dollar entry that shows "$", accepts "$1,250.50" and stores plain digits for the strict parser.
+struct MoneyField: View {
+    let label: String
+    @Binding var text: String
+    var keyboard: UIKeyboardType = .decimalPad
+    var identifier = ""
+    @FocusState private var focused: Bool
+    var body: some View {
+        HStack(spacing: 4) {
+            Text("$").foregroundStyle(.secondary).accessibilityHidden(true)
+            TextField(label, text: $text)
+                .keyboardType(keyboard)
+                .focused($focused)
+                .onChange(of: focused) { isFocused in
+                    // Tidy only after editing ends: rewriting while typing dropped keystrokes ("$1,042.5" saved as 1042.00).
+                    if !isFocused { text = MoneyText.cleaned(text) }
+                }
+                .accessibilityLabel(label + " in dollars")
+                .accessibilityIdentifier(identifier)
+        }
+    }
 }

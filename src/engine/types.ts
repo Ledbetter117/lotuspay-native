@@ -127,6 +127,8 @@ export interface ShiftCalculation {
   grossBeforeOtCents: bigint;
   incomplete: boolean;
   breakTimeNeeded?: boolean;
+  tagTimeNeeded?: boolean;
+  baseRateNeeded?: boolean;
   missingRuleTags: string[];
   components: PayComponentLine[];
 }
@@ -147,6 +149,8 @@ export interface JobPeriodSummary {
   incomplete: boolean;
   missingRuleTags: string[];
   breakTimeNeededShiftIds: string[];
+  tagTimeNeededShiftIds?: string[];
+  baseRateNeededShiftIds?: string[];
   forecastBreakTimeNeededShiftIds: string[];
   overtimePoolConflict?: string;
   components: PayComponentLine[];
@@ -252,6 +256,31 @@ export interface PaycheckComparison {
   likelyCauses: DiscrepancyCause[];
 }
 
+export interface HistoricalEstimateRecord {
+  id: string;
+  employerGroupId: string;
+  periodStart: string;
+  periodEnd: string;
+  shiftIDs: string[];
+  amountCents: number;
+  origin: string;
+  ruleVersion: string;
+}
+
+export interface PayCorrectionRecord {
+  id: string;
+  employerGroupId: string;
+  periodStart: string;
+  periodEnd: string;
+  shiftIDs: string[];
+  oldCents: number;
+  newCents: number;
+  reason: string;
+  origin: string;
+  oldRuleVersion: string;
+  newRuleVersion: string;
+}
+
 export interface AppStateData {
   schemaVersion: 1 | 2;
   revision?: number;
@@ -262,4 +291,6 @@ export interface AppStateData {
   paychecks: PaycheckRecord[];
   netProfile: NetProfile;
   isDemoData: boolean;
+  historicalEstimates?: HistoricalEstimateRecord[];
+  corrections?: PayCorrectionRecord[];
 }

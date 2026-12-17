@@ -1,11 +1,17 @@
 import React from 'react';
-import { buildSafeDiagnosticSummary, copyTextToClipboard } from '../storage/diagnostics';
+import {
+  buildSafeDiagnosticSummary,
+  copyTextToClipboard,
+  sanitizeDiagnosticError,
+  type DiagnosticErrorCode,
+} from '../storage/diagnostics';
 import { exportRawRescueBackup, forceResetLocalStorage } from '../storage/store';
 import { LotusLogo } from './LotusArt';
 
 interface ErrorBoundaryState {
   hasError: boolean;
-  message: string;
+  errorCode: DiagnosticErrorCode;
+  safeMessage: string;
   confirmReset: boolean;
   rescueStatus: string;
 }
@@ -16,13 +22,21 @@ export class ErrorBoundary extends React.Component<
 > {
   constructor(props: { children: React.ReactNode }) {
     super(props);
-    this.state = { hasError: false, message: '', confirmReset: false, rescueStatus: '' };
+    this.state = {
+      hasError: false,
+      errorCode: 'RENDER_ERROR',
+      safeMessage: '',
+      confirmReset: false,
+      rescueStatus: '',
+    };
   }
 
   static getDerivedStateFromError(error: Error): Partial<ErrorBoundaryState> {
+    const safe = sanitizeDiagnosticError(error);
     return {
       hasError: true,
-      message: error?.message || 'An unexpected rendering issue occurred.',
+      errorCode: safe.code,
+      safeMessage: safe.displayText,
     };
   }
 
@@ -36,7 +50,7 @@ export class ErrorBoundary extends React.Component<
   };
 
   handleCopyDiagnostics = async () => {
-    const text = buildSafeDiagnosticSummary({ errorMessage: this.state.message });
+    const text = buildSafeDiagnosticSummary({ errorCode: this.state.errorCode });
     const ok = await copyTextToClipboard(text);
     this.setState({
       rescueStatus: ok
@@ -66,8 +80,9 @@ export class ErrorBoundary extends React.Component<
             <p
               className="mt-3 rounded-xl p-3 text-left font-mono text-xs break-words"
               style={{ backgroundColor: 'var(--lotus-surface-muted)' }}
+              data-testid="error-boundary-safe-detail"
             >
-              {this.state.message}
+              {this.state.safeMessage}
             </p>
             {this.state.rescueStatus && (
               <p className="mt-2 text-xs font-semibold" style={{ color: 'var(--lotus-success)' }}>

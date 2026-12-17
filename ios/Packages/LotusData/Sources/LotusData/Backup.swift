@@ -16,9 +16,10 @@ struct WireLedger: Codable {
     let historicalEstimates: [HistoricalEstimate]?
     let corrections: [PayCorrection]?
 
-    init(_ ledger: Ledger, version: Int) {
+    init(_ ledger: Ledger, version: Int, format overrideFormat: String? = nil, stripRedundantTiming: Bool = false) {
         schemaVersion = version
-        format = version == 2 ? "lotuspay-native" : nil
+        let resolvedFormat = overrideFormat ?? (version == 2 ? "lotuspay-native" : nil)
+        format = resolvedFormat
         revision = ledger.revision
         exportedAt = ledger.exportedAt
         theme = ledger.theme
@@ -26,10 +27,11 @@ struct WireLedger: Codable {
         isDemoData = ledger.isDemoData
         netProfile = ledger.netProfile
         jobs = ledger.jobs
-        shifts = ledger.shifts
+        shifts = stripRedundantTiming ? ledger.shifts.map(Backup.strippedForWeb) : ledger.shifts
         paychecks = ledger.paychecks
-        historicalEstimates = version == 2 ? ledger.historicalEstimates : nil
-        corrections = version == 2 ? ledger.corrections : nil
+        let includeAudit = version == 2 && resolvedFormat != "lotuspay-web"
+        historicalEstimates = includeAudit ? ledger.historicalEstimates : nil
+        corrections = includeAudit ? ledger.corrections : nil
     }
 
     var ledger: Ledger {
@@ -115,17 +117,61 @@ public enum Backup {
         guard version == 1 || version == 2 else { throw BackupError.unsupportedVersion }
         try ledger.validate()
         if version == 1 && (!ledger.historicalEstimates.isEmpty || !ledger.corrections.isEmpty ||
-                            ledger.shifts.contains(where: hasNativeTiming) || ledger.revision > 9_007_199_254_740_991) {
+                            ledger.shifts.contains(where: requiresVersion2ForLegacy) || ledger.revision > 9_007_199_254_740_991) {
             throw BackupError.needsVersion2
         }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        let data = try encoder.encode(WireLedger(ledger, version: version))
+        let data = try encoder.encode(WireLedger(ledger, version: version, stripRedundantTiming: version == 1))
+        try checkSize(data)
+        return data
+    }
+
+    /// Exports a web-compatible backup (v1 when no timed breaks exist, or v2 lotuspay-web when timed breaks are present),
+    /// stripping unambiguous default timeZoneIDs that do not alter elapsed or civil minutes.
+    public static func encodeWeb(_ ledger: Ledger) throws -> Data {
+        try ledger.validate()
+        if !ledger.historicalEstimates.isEmpty || !ledger.corrections.isEmpty ||
+            ledger.shifts.contains(where: requiresNativeTimeZone) || ledger.revision > 9_007_199_254_740_991 {
+            throw BackupError.needsVersion2
+        }
+        let hasTimedBreaks = ledger.shifts.contains { !($0.timedBreaks?.isEmpty ?? true) }
+        let version = hasTimedBreaks ? 2 : 1
+        let format = hasTimedBreaks ? "lotuspay-web" : nil
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        let data = try encoder.encode(WireLedger(ledger, version: version, format: format, stripRedundantTiming: true))
         try checkSize(data)
         return data
     }
 
     private static func hasNativeTiming(_ shift: PayShift) -> Bool {
         shift.timedBreaks != nil || shift.timeZoneID != nil || shift.startFold != nil || shift.endFold != nil
+    }
+
+    private static func requiresNativeTimeZone(_ shift: PayShift) -> Bool {
+        if shift.startFold != nil || shift.endFold != nil { return true }
+        guard shift.timeZoneID != nil else { return false }
+        guard let zoned = try? PayCalendar.elapsedMinutes(shift) else { return true }
+        var plain = shift
+        plain.timeZoneID = nil
+        plain.startFold = nil
+        plain.endFold = nil
+        guard let wall = try? PayCalendar.elapsedMinutes(plain) else { return true }
+        return zoned != wall
+    }
+
+    private static func requiresVersion2ForLegacy(_ shift: PayShift) -> Bool {
+        let hasTimedBreaks = !(shift.timedBreaks?.isEmpty ?? true)
+        return hasTimedBreaks || requiresNativeTimeZone(shift)
+    }
+
+    fileprivate static func strippedForWeb(_ shift: PayShift) -> PayShift {
+        var copy = shift
+        copy.timeZoneID = nil
+        copy.startFold = nil
+        copy.endFold = nil
+        if copy.timedBreaks?.isEmpty == true { copy.timedBreaks = nil }
+        return copy
     }
 }

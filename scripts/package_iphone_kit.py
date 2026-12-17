@@ -1,4 +1,4 @@
-"""Build the Windows iPhone kit from a specific Git tree. Only committed or staged blobs are eligible."""
+"""Build the Windows iPhone kit from a clean Git tree (or explicitly from the live working tree)."""
 
 import argparse
 import hashlib
@@ -7,11 +7,13 @@ from pathlib import Path, PurePosixPath
 import re
 import stat
 import subprocess
+import sys
 import zipfile
 
 
 CLOUD_FILES = {
-    "LICENSE", "eas.json", "package.json", "app.json", ".eas/build/signed.yml", ".eas/build/personal.yml",
+    "LICENSE", "eas.json", "package.json", "package-lock.json", "app.json", ".eas/build/signed.yml", ".eas/build/personal.yml",
+    "conformance/vectors.json", "tests/te-stress/ed_2month_fixture.json",
     "ios/package-iphone.sh", "ios/verify-mac.sh", "ios/iphone_artifact.py",
     "ios/LotusPay.xcodeproj/project.pbxproj", "ios/LotusPay.xcodeproj/xcshareddata/xcschemes/LotusPay.xcscheme",
     "ios/LotusPayApp/Info.plist", "ios/LotusPayApp/PrivacyInfo.xcprivacy",
@@ -25,6 +27,14 @@ KIT_ONLY = {
     "ios/install-local.sh", "ios/verify-windows.ps1", "ios/test_iphone_artifact.py",
     "ios/windows/install.ps1", "ios/windows/usb_install.py", "ios/windows/test_usb_install.py",
 }
+SOURCE_SCOPES = (
+    "ios",
+    "distribution/iphone",
+    "docs/WINDOWS-IPHONE.md",
+    "LICENSE",
+    "conformance/vectors.json",
+    "tests/te-stress/ed_2month_fixture.json",
+)
 
 
 def cloud_input(name):
@@ -39,11 +49,18 @@ def cloud_input(name):
             or name in {model + version + ".xcdatamodel/contents" for version in ("LotusPay1", "LotusPay2")})
 
 
-def package(output, revision, bundle_id):
-    root = Path(__file__).resolve().parents[1]
+def _dirty_working_tree_entries(root):
+    status = subprocess.check_output(
+        ["git", "status", "--porcelain", "--untracked-files=all"],
+        cwd=root,
+        text=True,
+    )
+    return [line for line in status.splitlines() if line.strip()]
+
+
+def _collect_from_git_archive(root, revision):
     source = subprocess.check_output(
-        ["git", "archive", "--format=zip", revision, "--", "ios", "distribution/iphone",
-         "docs/WINDOWS-IPHONE.md", "LICENSE"], cwd=root
+        ["git", "archive", "--format=zip", revision, "--", *SOURCE_SCOPES], cwd=root
     )
     contents = {}
     with zipfile.ZipFile(io.BytesIO(source)) as archive:
@@ -61,6 +78,53 @@ def package(output, revision, bundle_id):
             if name.endswith(".cmd"):
                 data = data.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
             contents[name] = data
+    return contents
+
+
+def _collect_from_working_tree(root):
+    contents = {}
+    for scope in SOURCE_SCOPES:
+        target = root / scope
+        if not target.exists():
+            continue
+        candidates = [target] if target.is_file() or target.is_symlink() else sorted(target.rglob("*"))
+        for path in candidates:
+            rel_posix = path.relative_to(root).as_posix()
+            if "/.build/" in f"/{rel_posix}/" or "/__pycache__/" in f"/{rel_posix}/":
+                continue
+            if path.is_dir() and not path.is_symlink():
+                continue
+            name = rel_posix.removeprefix("distribution/iphone/")
+            if not cloud_input(name) and name not in KIT_ONLY:
+                continue
+            if path.is_symlink() or name in contents:
+                raise ValueError(f"Unexpected link or duplicate in native kit: {name}")
+            if not re.fullmatch(r"[a-zA-Z0-9_./-]+", name) or ".." in PurePosixPath(name).parts:
+                raise ValueError(f"Unexpected source path: {name}")
+            data = path.read_bytes()
+            if name.endswith(".cmd"):
+                data = data.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+            contents[name] = data
+    return contents
+
+
+def package(output, revision, bundle_id, include_working_tree=False):
+    root = Path(__file__).resolve().parents[1]
+    if include_working_tree and revision != "HEAD":
+        raise ValueError("--include-working-tree cannot be combined with a non-HEAD --revision.")
+    if not include_working_tree:
+        dirty = _dirty_working_tree_entries(root)
+        if dirty:
+            listing = "\n".join(f"  {entry}" for entry in dirty)
+            raise RuntimeError(
+                "Refusing to package Windows iPhone kit from a dirty Git working tree.\n"
+                "Default packaging archives committed Git HEAD and would silently omit uncommitted edits:\n"
+                f"{listing}\n"
+                "Commit your changes first, or pass --include-working-tree to package live working-tree files."
+            )
+        contents = _collect_from_git_archive(root, revision)
+    else:
+        contents = _collect_from_working_tree(root)
 
     project = "ios/LotusPay.xcodeproj/project.pbxproj"
     if bundle_id:
@@ -102,7 +166,8 @@ def package(output, revision, bundle_id):
         assert archive.testzip() is None and set(archive.namelist()) == set(contents)
     with output.open("xb") as handle:
         handle.write(payload)
-    print(f"{output.name}: {len(contents)} files, {len(inputs)+1} cloud inputs, SHA-256 {hashlib.sha256(payload).hexdigest()}")
+    source_label = "working-tree" if include_working_tree else revision
+    print(f"{output.name} ({source_label}): {len(contents)} files, {len(inputs)+1} cloud inputs, SHA-256 {hashlib.sha256(payload).hexdigest()}")
 
 
 if __name__ == "__main__":
@@ -110,5 +175,11 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path, help="New ZIP path")
     parser.add_argument("--revision", default="HEAD")
     parser.add_argument("--bundle-id", help="Original source bundle identifier before signing. For ad hoc this matches the installed bundle identifier.")
+    parser.add_argument("--include-working-tree", action="store_true",
+                        help="Package live allowlisted files from the current working tree instead of requiring a clean Git commit.")
     args = parser.parse_args()
-    package(args.output, args.revision, args.bundle_id)
+    try:
+        package(args.output, args.revision, args.bundle_id, include_working_tree=args.include_working_tree)
+    except (RuntimeError, ValueError) as exc:
+        print(exc, file=sys.stderr)
+        raise SystemExit(1)

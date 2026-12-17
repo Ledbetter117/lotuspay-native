@@ -1,8 +1,12 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
+import { z } from 'zod';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { App } from './App';
 import './styles/lotus.css';
+
+// Defense-in-depth alongside src/engine/schema.ts: keep Zod JIT disabled under strict CSP (LP-44)
+z.config({ jitless: true });
 
 // Synchronously apply persisted botanical theme BEFORE first paint (zero 3 a.m. night-shift white flash!)
 const THEME_META: Record<string, string> = {
@@ -27,11 +31,29 @@ const isNativeShell =
   typeof window !== 'undefined' &&
   ('Capacitor' in window || '__TAURI_INTERNALS__' in window);
 
+declare global {
+  interface Window {
+    __lotusSwRegState?: 'pending' | 'registered' | 'failed' | 'unsupported';
+  }
+}
+
 if (import.meta.env.PROD && !isNativeShell && 'serviceWorker' in navigator) {
+  window.__lotusSwRegState = 'pending';
   window.addEventListener('load', () => {
     const swUrl = new URL('sw.js', document.baseURI).href;
-    navigator.serviceWorker.register(swUrl).catch(() => undefined);
+    navigator.serviceWorker
+      .register(swUrl)
+      .then(() => {
+        window.__lotusSwRegState = 'registered';
+        window.dispatchEvent(new Event('lotuspay:sw-status-change'));
+      })
+      .catch(() => {
+        window.__lotusSwRegState = 'failed';
+        window.dispatchEvent(new Event('lotuspay:sw-status-change'));
+      });
   });
+} else if (typeof window !== 'undefined') {
+  window.__lotusSwRegState = 'unsupported';
 }
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

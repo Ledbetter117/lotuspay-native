@@ -6,10 +6,12 @@ from pathlib import Path
 import plistlib
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import iphone_artifact as artifact
 
 
@@ -49,6 +51,34 @@ class ArtifactTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 artifact.test_summary(data, tree(first, second), path, 3)
 
+    def test_xcresult_handles_mainactor_async_throws_and_block_comments(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "Swift6Cases.swift"
+            path.write_text(
+                "final class Swift6Cases: XCTestCase {\n"
+                "    /*\n"
+                "    func testCommentedOutBlock() {}\n"
+                "    /* nested comment func testNestedComment() {} */\n"
+                "    */\n"
+                "    // func testLineCommented() {}\n"
+                "    @MainActor func testOnMain() async throws {}\n"
+                "    @MainActor override func testOverrideAsync() async {}\n"
+                "    /* inline */ public func testPublicNormal() throws {}\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            data = {"passedTests": 3, "failedTests": 0, "skippedTests": 0}
+            tree = {"testNodes": [{"nodeType": "Test Suite", "children": [
+                {"nodeType": "Test Case", "nodeIdentifier": "Swift6Cases/testOnMain()", "result": "Passed"},
+                {"nodeType": "Test Case", "nodeIdentifier": "Swift6Cases/testOverrideAsync()", "result": "Passed"},
+                {"nodeType": "Test Case", "nodeIdentifier": "Swift6Cases/testPublicNormal()", "result": "Passed"},
+            ]}]}
+            summary = artifact.test_summary(data, tree, path, 3)
+            self.assertEqual(
+                summary["methods"],
+                ["Swift6Cases/testOnMain", "Swift6Cases/testOverrideAsync", "Swift6Cases/testPublicNormal"],
+            )
+
     def test_simulator_architecture_is_insufficient(self):
         artifact.verify_platform("      platform IOS\n")
         for output in ("platform IOSSIMULATOR", "platform MACCATALYST", ""):
@@ -84,9 +114,14 @@ class ArtifactTests(unittest.TestCase):
                      {"override": {"ExpirationDate": now}}, {"override": {"Platform": ["macOS"]}},
                      {"override": {"TeamIdentifier": ["OTHER"]}}, {"signed": {**ent, "get-task-allow": True}},
                      {"override": {"Entitlements": {**ent, "get-task-allow": True}}}, {"bundle": "org.other"},
-                     {"device": "other"}, {"cert": b"other"}):
+                     {"device": "other"}, {"cert": b"other"},
+                     {"override": {"Entitlements": {**ent, "application-identifier": "PREFIX.org.[e]xample"}}},
+                     {"override": {"Entitlements": {**ent, "application-identifier": "PREFIX.org.?xample"}}},
+                     {"override": {"Entitlements": {**ent, "application-identifier": "PREFIX.org.ex*ple"}}}):
             with self.subTest(args=args), self.assertRaises(ValueError):
                 check(**args)
+        wildcard = check({"Entitlements": {**ent, "application-identifier": "PREFIX.*"}})
+        self.assertEqual(wildcard["type"], "ad-hoc")
 
     def test_app_model_and_icon_checks_and_dsym_mismatch(self):
         with tempfile.TemporaryDirectory() as tmp:

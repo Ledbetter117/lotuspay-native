@@ -57,6 +57,29 @@ export function comparePaycheck(input: ComparePaycheckInput): PaycheckComparison
     };
   }
 
+  if (jobSummary?.tagTimeNeededShiftIds?.length) {
+    const ids = new Set(jobSummary.tagTimeNeededShiftIds);
+    const dates = [...new Set(input.allShifts.filter(s => ids.has(s.id)).map(s => `${s.date} ${s.startTime}`))].join(', ');
+    return {
+      jobId: input.job.id, jobName: input.job.name, periodStart: input.periodStart, periodEnd: input.periodEnd,
+      amountType: input.amountType, actualCents: input.actualCents, expectedCents: null, differenceCents: null,
+      knownGrossCents: jobSummary.grossCents, incompleteExpected: true,
+      summaryText: `Tag time needed for ${dates}. Overnight partial tags need full shift or day-specific timing to compare your paycheck.`,
+      likelyCauses: [],
+    };
+  }
+  if (jobSummary?.baseRateNeededShiftIds?.length) {
+    const ids = new Set(jobSummary.baseRateNeededShiftIds);
+    const dates = [...new Set(input.allShifts.filter(s => ids.has(s.id)).map(s => s.date))].join(', ');
+    return {
+      jobId: input.job.id, jobName: input.job.name, periodStart: input.periodStart, periodEnd: input.periodEnd,
+      amountType: input.amountType, actualCents: input.actualCents, expectedCents: null, differenceCents: null,
+      knownGrossCents: jobSummary.grossCents, incompleteExpected: true,
+      summaryText: `Base rate needed for ${dates}. Add an effective base rate covering these shift dates in Jobs.`,
+      likelyCauses: [],
+    };
+  }
+
   if (netNotEnabled) {
     return {
       jobId: input.job.id,
@@ -80,6 +103,26 @@ export function comparePaycheck(input: ComparePaycheckInput): PaycheckComparison
           confidence: 'check_next',
         },
       ],
+    };
+  }
+
+  if (input.amountType === 'net' && jobSummary?.estimatedNetCents === null) {
+    const tagList = jobSummary.missingRuleTags.join(', ');
+    return {
+      jobId: input.job.id,
+      jobName: input.job.name,
+      periodStart: input.periodStart,
+      periodEnd: input.periodEnd,
+      amountType: 'net',
+      expectedCents: null,
+      knownGrossCents: jobSummary.grossCents,
+      actualCents: input.actualCents,
+      differenceCents: null,
+      incompleteExpected: true,
+      summaryText: tagList
+        ? `Set the missing ${tagList} rule to complete gross pay before comparing Net vs. Net.`
+        : 'Complete unresolved shift inputs before comparing Net vs. Net.',
+      likelyCauses: [],
     };
   }
 

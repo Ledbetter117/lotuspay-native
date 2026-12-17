@@ -58,9 +58,24 @@ public struct SupportDiagnostic: Equatable, Sendable {
         return "LotusPay \(Self.releaseField(version) ?? "unavailable") (build \(Self.releaseField(build) ?? "unavailable"))\n" +
                "iOS \(system.majorVersion).\(system.minorVersion).\(system.patchVersion)\nOperation code \(code)"
     }
+
+    /// Formats the shareable zero-PII report, preserving the exact 3-line format for 0–1 events
+    /// and appending the bounded closed-enum trail when multiple events have been recorded.
+    public static func reportText(latest: SupportDiagnostic, history: [SupportDiagnostic],
+                                  version: String?, build: String?, system: OperatingSystemVersion) -> String {
+        let base = latest.text(version: version, build: build, system: system)
+        let recorded = history.filter { $0 != SupportDiagnostic() }
+        guard recorded.count > 1 else { return base }
+        let bounded = Array(recorded.suffix(SupportDiagnosticStore.maxHistory))
+        let trail = bounded.map(\.code).joined(separator: ", ")
+        return base + "\nRecent codes (\(bounded.count)): \(trail)"
+    }
 }
 
 public struct SupportDiagnosticStore {
+    public static let maxHistory = 10
+    private static let maxBytes = 1024
+
     private let directory: URL
     private let release: String?
     private var file: URL { directory.appendingPathComponent("last-failure") }
@@ -75,19 +90,40 @@ public struct SupportDiagnosticStore {
     }
 
     public func load() -> SupportDiagnostic {
-        guard let release, let handle = try? FileHandle(forReadingFrom: file) else { return SupportDiagnostic() }
+        loadHistory().last ?? SupportDiagnostic()
+    }
+
+    public func loadHistory() -> [SupportDiagnostic] {
+        guard let release, let handle = try? FileHandle(forReadingFrom: file) else { return [] }
         defer { try? handle.close() }
         do {
-            let data = try handle.read(upToCount: 129) ?? Data()
-            guard data.count <= 128, (try handle.read(upToCount: 1))?.isEmpty != false,
-                  let value = String(data: data, encoding: .utf8), value.hasPrefix(release),
-                  let valid = SupportDiagnostic(storedCode: value.dropFirst(release.count)) else { return SupportDiagnostic() }
-            return valid
-        } catch { return SupportDiagnostic() }
+            let data = try handle.read(upToCount: Self.maxBytes + 1) ?? Data()
+            guard !data.isEmpty, data.count <= Self.maxBytes,
+                  (try handle.read(upToCount: 1))?.isEmpty != false,
+                  let value = String(data: data, encoding: .utf8) else { return [] }
+            let lines = value.split(separator: "\n", omittingEmptySubsequences: false)
+            guard (1...Self.maxHistory).contains(lines.count) else { return [] }
+            var entries: [SupportDiagnostic] = []
+            entries.reserveCapacity(lines.count)
+            for line in lines {
+                guard line.hasPrefix(release),
+                      let valid = SupportDiagnostic(storedCode: line.dropFirst(release.count)) else {
+                    return []
+                }
+                entries.append(valid)
+            }
+            return entries
+        } catch { return [] }
     }
 
     public func save(_ diagnostic: SupportDiagnostic) -> Bool {
         guard let release, diagnostic != SupportDiagnostic() else { return false }
+        var history = loadHistory()
+        history.append(diagnostic)
+        if history.count > Self.maxHistory {
+            history = Array(history.suffix(Self.maxHistory))
+        }
+        let payload = history.map { release + $0.code }.joined(separator: "\n")
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             #if canImport(Darwin)
@@ -96,7 +132,7 @@ public struct SupportDiagnosticStore {
             attributes.isExcludedFromBackup = true
             try protected.setResourceValues(attributes)
             #endif
-            let data = Data((release + diagnostic.code).utf8)
+            let data = Data(payload.utf8)
             #if os(iOS)
             try data.write(to: file, options: [.atomic, .completeFileProtection])
             #else

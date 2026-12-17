@@ -6,8 +6,10 @@ import {
   createDemoState,
   exportAppStateJsonString,
   formatCents,
+  getStateInfo,
   importAppStateJsonString,
   parseDollarsToCents,
+  REFERENCE_STATE_TAX_YEAR,
   type Job,
   type NetProfile,
   type Shift,
@@ -1199,12 +1201,25 @@ describe('Hardening & Regulatory Precision Suite (FLSA, 8-and-80, CA § 510/§ 5
       swReady: true,
       errorMessage: 'Unexpected mismatch near $1,494.75 total',
     });
-    expect(diag).toContain('App version: v1.0.0');
+    expect(diag).toContain('App version: v1.1.0');
     expect(diag).toContain('Counts only: 3 jobs');
     expect(diag).toContain('$[redacted]');
     expect(diag).not.toContain('Riverside');
     expect(diag).not.toContain('Midwest');
     expect(diag).not.toContain('1,494.75');
     expect(diag).not.toContain('ICU Pod B');
+  });
+
+  it('State metadata stamps reference tax year and flags AK/CO/NV statutory daily-OT notices', () => {
+    expect(REFERENCE_STATE_TAX_YEAR).toBe(2026);
+    for (const code of ['AK', 'CO', 'NV'] as const) {
+      const info = getStateInfo(code);
+      expect(info.defaultOvertimePolicy).toBe('flsa_40');
+      expect(info.dailyOvertimeNotice).toBeTruthy();
+      expect(info.dailyOvertimeNotice).toContain('FLSA');
+    }
+    expect(getStateInfo('CA').defaultOvertimePolicy).toBe('california_daily');
+    expect(getStateInfo('CA').dailyOvertimeNotice).toBeUndefined();
+    expect(getStateInfo('IA').dailyOvertimeNotice).toBeUndefined();
   });
 });

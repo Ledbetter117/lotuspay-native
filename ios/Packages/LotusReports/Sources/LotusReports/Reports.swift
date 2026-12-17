@@ -24,6 +24,11 @@ public enum PayrollDates {
         return Date(timeIntervalSince1970: Double(days) * 86_400)
     }
 
+    static func marginDay(_ text: String) -> Date? {
+        guard let days = PayCalendar.marginDayNumber(text) else { return nil }
+        return Date(timeIntervalSince1970: Double(days) * 86_400)
+    }
+
     public static func stamp(_ date: Date) -> String {
         let p = calendar.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", p.year!, p.month!, p.day!)
@@ -76,7 +81,7 @@ public enum PayrollDates {
         var cursor = shift(first, days: -job.paydayOffsetDays)
         let lastEarned = shift(last, days: -job.paydayOffsetDays)
         var result: [ReportWindow] = []
-        while cursor <= lastEarned, let window = period(job, on: cursor), let end = day(window.end) {
+        while cursor <= lastEarned, let window = period(job, on: cursor), let end = marginDay(window.end) {
             if window.payday >= stamp(first), window.payday <= stamp(last) { result.append(window) }
             cursor = shift(end, days: 1)
         }
@@ -90,9 +95,9 @@ public enum PayrollDates {
 
     // The legacy estimator prorates fixed deductions to 1/10,000 of a paycheck.
     static func periodTenThousandths(_ job: PayJob, window: ReportWindow) -> Int {
-        guard var cursor = day(window.start), let last = day(window.end) else { return 0 }
+        guard var cursor = marginDay(window.start), let last = marginDay(window.end) else { return 0 }
         var result = 0
-        while cursor <= last, let pay = period(job, on: cursor), let start = day(pay.start), let end = day(pay.end) {
+        while cursor <= last, let pay = period(job, on: cursor), let start = marginDay(pay.start), let end = marginDay(pay.end) {
             let count = calendar.dateComponents([.day], from: cursor, to: min(end, last)).day! + 1
             let length = calendar.dateComponents([.day], from: start, to: end).day! + 1
             result += (count * 10_000 + length / 2) / length
@@ -146,6 +151,24 @@ public enum LocalReports {
         return max(0, remainder - min(after, max(0, remainder)))
     }
 
+    private static func mergedSpans(_ windows: [ReportWindow]) -> [(start: String, end: String)] {
+        let sorted = windows.sorted { ($0.start, $0.end) < ($1.start, $1.end) }
+        var spans: [(start: String, end: String)] = []
+        for window in sorted {
+            guard let nextStart = PayrollDates.marginDay(window.start) else { continue }
+            if let last = spans.last,
+               let lastEnd = PayrollDates.marginDay(last.end),
+               nextStart <= PayrollDates.shift(lastEnd, days: 1) {
+                if window.end > last.end {
+                    spans[spans.count - 1].end = window.end
+                }
+            } else {
+                spans.append((window.start, window.end))
+            }
+        }
+        return spans
+    }
+
     public static func rows(_ ledger: Ledger, basis: ReportBasis, on date: Date) -> [ReportRow] {
         var worked: [String: PayEstimate] = [:], projected: [String: PayEstimate] = [:]
         let hasScheduled = ledger.shifts.contains { $0.status == "scheduled" }
@@ -155,12 +178,12 @@ public enum LocalReports {
         return ledger.jobs.compactMap { job in
             let windows = PayrollDates.windows(job, basis: basis, on: date)
             var row = ReportRow(job: job, windows: windows)
-            for window in windows {
-                // Keep every job in the engine call so explicitly pooled employers retain their overtime.
-                let key = "\(job.employerGroupId)|\(window.start)|\(window.end)"
+            for span in mergedSpans(windows) {
+                // Evaluate over each contiguous paid union so overnight shifts crossing consecutive paid periods are not clipped twice.
+                let key = "\(job.employerGroupId)|\(span.start)|\(span.end)"
                 let group = jobsByGroup[job.employerGroupId] ?? [job]
                 let shifts = shiftsByGroup[job.employerGroupId] ?? []
-                let calculation = worked[key] ?? PayEngine.estimate(jobs: group, shifts: shifts, from: window.start, through: window.end)
+                let calculation = worked[key] ?? PayEngine.estimate(jobs: group, shifts: shifts, from: span.start, through: span.end)
                 worked[key] = calculation
                 let amount = calculation.perJobCents[job.id] ?? 0
                 let added = row.gross.addingReportingOverflow(amount)
@@ -169,7 +192,7 @@ public enum LocalReports {
                 row.components += calculation.components.filter { $0.jobId == job.id }
                 row.issues += calculation.issues.filter { !row.issues.contains($0) }
                 if hasScheduled {
-                    let projection = projected[key] ?? PayEngine.forecast(jobs: group, shifts: shifts, from: window.start, through: window.end)
+                    let projection = projected[key] ?? PayEngine.forecast(jobs: group, shifts: shifts, from: span.start, through: span.end)
                     projected[key] = projection
                     let addition = row.forecast.addingReportingOverflow((projection.perJobCents[job.id] ?? 0) - amount)
                     if addition.overflow { row.forecastIssues.append("The forecast exceeds the supported cent total.") }

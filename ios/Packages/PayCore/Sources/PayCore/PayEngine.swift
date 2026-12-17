@@ -15,6 +15,14 @@ private struct LineKey: Hashable {
     var rule: String?
 }
 
+private struct JobKind: Hashable, Comparable {
+    var job: String
+    var kind: String
+    static func < (lhs: JobKind, rhs: JobKind) -> Bool {
+        (lhs.job, lhs.kind) < (rhs.job, rhs.kind)
+    }
+}
+
 private struct Observed {
     var total: Decimal = 0
     var minutes = 0
@@ -39,7 +47,7 @@ public enum PayEngine {
 
     private static func calculate(jobs: [PayJob], shifts: [PayShift], from: String, through: String, forecast: Bool, legacy: Bool) -> PayEstimate {
         func empty(_ reason: String) -> PayEstimate { PayEstimate(grossCents: 0, issues: [reason], components: [], perJobCents: [:]) }
-        guard let start = PayCalendar.dayNumber(from), let end = PayCalendar.dayNumber(through), start <= end else {
+        guard let start = PayCalendar.marginDayNumber(from), let end = PayCalendar.marginDayNumber(through), start <= end else {
             return empty("Choose a valid inclusive pay date range.")
         }
         guard jobs.count <= 50, shifts.count <= 5000, Set(jobs.map(\.id)).count == jobs.count,
@@ -166,9 +174,9 @@ public enum PayEngine {
             let crossing = Set(periods).count > 1
             let weekly = periods.contains { (periodMaximum[$0] ?? 0) > threshold }
             let daily = days.contains { (dayMaximum[$0] ?? 0) > 480 }
-            let seventh = days.contains { day in
-                day == policy.period(day) + 6 && (0..<7).allSatisfy { (dayMaximum[day-$0] ?? 0) > 0 } &&
-                    ((periodMaximum[policy.period(day)] ?? 0) > 1800 || (0..<7).contains { (dayMaximum[day-$0] ?? 0) > 360 })
+            let seventh = policy.kind == "california_daily" && Set(periods).contains { period in
+                (0..<7).allSatisfy { (dayMaximum[period + $0] ?? 0) > 0 } &&
+                    ((periodMaximum[period] ?? 0) > 1800 || (0..<7).contains { (dayMaximum[period + $0] ?? 0) > 360 })
             }
             let overlapping = weekly && days.count > 1 && items.contains { other in
                 guard other.shift.id != item.shift.id, let a = item.timeline.first, let b = item.timeline.last,
@@ -198,8 +206,12 @@ public enum PayEngine {
         let first = try observed(base, policy: policy, view: view, legacy: legacy)
         let hasOT = first.keys.contains { $0.kind == "overtime" || $0.kind == "doubletime" }
         let blockedOT = Set(first.keys.filter { bad && ($0.kind == "overtime" || $0.kind == "doubletime") })
+        let shiftJob = Dictionary(uniqueKeysWithValues: items.map { ($0.shift.id, $0.job.id) })
         var varying = blockedOT
         var invariantCombined = Set<String>()
+        var invariantNonOtOnly = Set<String>()
+        var invariantJobOT = Set<JobKind>()
+        var resolvedJobOTKeys = Set<LineKey>()
         var baseMinimum: [LineKey:[PayComponent]] = [:]
         for choice in choices where !choice.issues.isEmpty && (hasOT || choice.dates.contains(where: view.contains)) {
             issues.formUnion(choice.issues)
@@ -222,9 +234,30 @@ public enum PayEngine {
                 for (key,value) in values { sums[key.shift, default: 0] += value.total }
                 return sums
             }
+            func shiftNonOtSums(_ values: [LineKey:Observed]) -> [String:Decimal] {
+                var sums: [String:Decimal] = [:]
+                for (key,value) in values where key.kind != "overtime" && key.kind != "doubletime" {
+                    sums[key.shift, default: 0] += value.total
+                }
+                return sums
+            }
+            func jobOtSums(_ values: [LineKey:Observed]) -> [JobKind:(Decimal, Int)] {
+                var sums: [JobKind:(Decimal, Int)] = [:]
+                for (key,value) in values where key.kind == "overtime" || key.kind == "doubletime" {
+                    guard let job = shiftJob[key.shift] else { continue }
+                    let jk = JobKind(job: job, kind: key.kind)
+                    let prev = sums[jk] ?? (0, 0)
+                    sums[jk] = (prev.0 + value.total, prev.1 + value.minutes)
+                }
+                return sums
+            }
             let baseline = shiftSums(first)
+            let baselineNonOt = shiftNonOtSums(first)
+            let baselineJobOt = jobOtSums(first)
             baseMinimum = first.filter { $0.key.kind == "base" }.mapValues(\.slices)
             var uncertainShiftTotals = Set<String>()
+            var uncertainShiftNonOt = Set<String>()
+            var uncertainJobOt = Set<JobKind>()
             func compare(_ position: Int) throws {
                 if position < movable.count {
                     for alternative in choices[movable[position]].alternatives {
@@ -245,6 +278,15 @@ public enum PayEngine {
                     for id in Set(baseline.keys).union(sums.keys) where (baseline[id] ?? 0) != (sums[id] ?? 0) {
                         uncertainShiftTotals.insert(id)
                     }
+                    let nonOt = shiftNonOtSums(observed)
+                    for id in Set(baselineNonOt.keys).union(nonOt.keys) where (baselineNonOt[id] ?? 0) != (nonOt[id] ?? 0) {
+                        uncertainShiftNonOt.insert(id)
+                    }
+                    let otSums = jobOtSums(observed)
+                    for jk in Set(baselineJobOt.keys).union(otSums.keys) {
+                        let a = baselineJobOt[jk] ?? (0, 0), b = otSums[jk] ?? (0, 0)
+                        if a.0 != b.0 || a.1 != b.1 { uncertainJobOt.insert(jk) }
+                    }
                     for key in Set(first.keys).union(observed.keys) {
                         if (observed[key]?.total ?? 0) != (first[key]?.total ?? 0) {
                             changed = true
@@ -255,8 +297,43 @@ public enum PayEngine {
             }
             try compare(0)
             if changed {
-                invariantCombined = Set(varying.map(\.shift)).subtracting(uncertainShiftTotals).subtracting(blockedOT.map(\.shift))
-                if !uncertainShiftTotals.isEmpty {
+                var blockedJobKinds = Set<JobKind>()
+                for key in blockedOT {
+                    if let job = shiftJob[key.shift] { blockedJobKinds.insert(JobKind(job: job, kind: key.kind)) }
+                }
+                for key in varying where key.kind == "overtime" || key.kind == "doubletime" {
+                    guard let job = shiftJob[key.shift] else { continue }
+                    let jk = JobKind(job: job, kind: key.kind)
+                    if !uncertainJobOt.contains(jk) && !blockedJobKinds.contains(jk) {
+                        invariantJobOT.insert(jk)
+                    }
+                }
+                let resolvedByJobOT = Set(varying.filter { key in
+                    guard (key.kind == "overtime" || key.kind == "doubletime"),
+                          let job = shiftJob[key.shift] else { return false }
+                    return invariantJobOT.contains(JobKind(job: job, kind: key.kind))
+                })
+                resolvedJobOTKeys = resolvedByJobOT
+                var unresolvedShifts = Set<String>()
+                for id in Set(varying.map(\.shift)) {
+                    let remaining = varying.filter { $0.shift == id && !resolvedByJobOT.contains($0) }
+                    if remaining.isEmpty { continue }
+                    let hasBlocked = blockedOT.contains { $0.shift == id }
+                    let remainingNonOt = remaining.filter { $0.kind != "overtime" && $0.kind != "doubletime" }
+                    let remainingOt = remaining.filter { $0.kind == "overtime" || $0.kind == "doubletime" }
+                    if !remainingNonOt.isEmpty && !uncertainShiftNonOt.contains(id) {
+                        invariantCombined.insert(id)
+                        if !remainingOt.isEmpty || hasBlocked {
+                            invariantNonOtOnly.insert(id)
+                            unresolvedShifts.insert(id)
+                        }
+                    } else if !hasBlocked && !resolvedByJobOT.contains(where: { $0.shift == id }) && !uncertainShiftTotals.contains(id) {
+                        invariantCombined.insert(id)
+                    } else {
+                        unresolvedShifts.insert(id)
+                    }
+                }
+                if !unresolvedShifts.isEmpty {
                     for i in movable { if let reason = choices[i].timingReason { issues.insert(reason) } }
                 }
             }
@@ -274,8 +351,24 @@ public enum PayEngine {
                 components.append(line)
             }
         }
+        for jk in invariantJobOT.sorted() {
+            let entries = first.filter { resolvedJobOTKeys.contains($0.key) && shiftJob[$0.key.shift] == jk.job && $0.key.kind == jk.kind }
+            let slices = entries.values.flatMap(\.slices).sorted { ($0.date, $0.shiftId) < ($1.date, $1.shiftId) }
+            guard var combined = slices.first else { continue }
+            combined.cents = try Exact.int64(entries.values.reduce(Decimal(0)) { $0 + $1.total })
+            combined.minutes = entries.values.reduce(0) { $0 + $1.minutes }
+            combined.throughDate = slices.last?.date == combined.date ? nil : slices.last?.date
+            combined.ruleId = nil
+            combined.rateCentsPerHour = nil
+            combined.label = jk.kind == "doubletime" ? "Combined double-time premium" : "Combined overtime premium"
+            components.append(combined)
+        }
         for id in invariantCombined.sorted() {
-            let changed = first.filter { $0.key.shift == id && varying.contains($0.key) }
+            let nonOtOnly = invariantNonOtOnly.contains(id)
+            let changed = first.filter {
+                $0.key.shift == id && varying.contains($0.key) && !resolvedJobOTKeys.contains($0.key) &&
+                    (!nonOtOnly || ($0.key.kind != "overtime" && $0.key.kind != "doubletime"))
+            }
             let slices = changed.values.flatMap(\.slices).sorted { ($0.date,$0.kind) < ($1.date,$1.kind) }
             guard var combined = slices.first else { continue }
             combined.cents = try Exact.int64(changed.values.reduce(Decimal(0)) { $0 + $1.total })

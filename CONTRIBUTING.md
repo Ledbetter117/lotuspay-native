@@ -11,6 +11,10 @@ Every pull request into `main` runs through `.github/workflows/pr-guard.yml`:
 4. **iPhone PWA Portability:** Keep all manifest, icon, and Service Worker URLs relative (`./`) so LotusPay runs cleanly at `/` and on GitHub Pages sub-paths.
 5. **Repo Hygiene:** Never commit `.env` files, keys, personal machine paths, or synthetic datasets derived from real PII.
 
+## Inbound Contribution Licensing & Clean-Room Policy
+
+By submitting a pull request, patch, or other contribution to LotusPay, you agree that your contribution is licensed under the repository's MIT License (`LICENSE`), that you have the legal right to submit it, and that it does not incorporate third-party copyleft-licensed (`GPL`, `AGPL`, `LGPL`, `MPL`) or proprietary code without explicit maintainer approval.
+
 ## Local Development Setup
 
 Requires Node.js `22` (see `.nvmrc`):

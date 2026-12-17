@@ -49,9 +49,9 @@ PY
         -only-testing:"$testable" -parallel-testing-enabled NO -resultBundlePath "$out/$result.xcresult" test 2>&1 | tee "$out/$result.log"
     check_tests "$result" "$source" "${5:-1}"
 )
-for package in PayCore LotusData LotusReports; do
-    package_test "$package" 'platform=macOS' "$package" "${package}Tests"
-done
+package_test PayCore 'platform=macOS' PayCore PayCoreTests 22
+package_test LotusData 'platform=macOS' LotusData LotusDataTests 20
+package_test LotusReports 'platform=macOS' LotusReports LotusReportsTests 31
 
 release=(-project LotusPay.xcodeproj -scheme LotusPay -configuration Release -destination 'generic/platform=iOS')
 xcodebuild "${release[@]}" -showBuildSettings -json | /usr/bin/python3 "$helper" release > "$out/evidence/release.json"
@@ -69,10 +69,11 @@ if [[ -z "$sim" ]]; then
         trap 'xcrun simctl shutdown "$sim" >/dev/null 2>&1 || true; xcrun simctl delete "$sim" >/dev/null 2>&1 || true' EXIT
     fi
 fi
-package_test LotusData "platform=iOS Simulator,id=$sim" CoreData-iPhone LotusDataTests/LocalLedgerStoreTests 6
+package_test LotusData "platform=iOS Simulator,id=$sim" CoreData-iPhone LotusDataTests/LocalLedgerStoreTests 7
 xcodebuild -project LotusPay.xcodeproj -scheme LotusPay -configuration Debug \
     -destination "platform=iOS Simulator,id=$sim" -derivedDataPath "$out/DerivedData" \
     -parallel-testing-enabled NO -resultBundlePath "$out/Simulator.xcresult" test 2>&1 | tee "$out/simulator.log"
-check_tests Simulator "$here/LotusPayUITests" 6
+# Require all ten UI tests in LotusPayUITests to execute and pass.
+check_tests Simulator "$here/LotusPayUITests" 10
 printf '%s\n' passed > "$out/verification-passed"
-echo "The unsigned device archive and simulator tests passed. The physical iPhone checks remain open."
+echo "The unsigned device archive, store tests, and ten UI tests passed. The physical iPhone checks remain open."

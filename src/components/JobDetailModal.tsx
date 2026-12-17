@@ -35,6 +35,14 @@ export const JobDetailModal: React.FC<JobDetailModalProps> = ({
     });
   };
 
+  const hasBaseRateNeeded = (jobSummary.baseRateNeededShiftIds?.length ?? 0) > 0;
+  const hasTagTimeNeeded = (jobSummary.tagTimeNeededShiftIds?.length ?? 0) > 0;
+  const hasWorkedSubtotalBlocker =
+    jobSummary.breakTimeNeededShiftIds.length > 0 ||
+    hasTagTimeNeeded ||
+    hasBaseRateNeeded ||
+    Boolean(jobSummary.overtimePoolConflict && jobSummary.paidMinutes > 0n);
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 backdrop-blur-xs sm:items-center sm:p-4"
@@ -51,18 +59,24 @@ export const JobDetailModal: React.FC<JobDetailModalProps> = ({
         className="lotus-card max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-b-none p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:rounded-3xl sm:p-6"
       >
         <div className="flex items-start justify-between gap-3">
-          <div className="flex items-start gap-3">
+          <div className="flex min-w-0 flex-1 items-start gap-3">
             <span
               className="mt-1.5 h-4 w-4 shrink-0 rounded-full"
               style={{ backgroundColor: jobSummary.colorHex }}
               aria-hidden="true"
             />
-            <div>
-              <h2 id="job-detail-title" className="font-display text-xl font-bold">
+            <div className="min-w-0 flex-1">
+              <h2
+                id="job-detail-title"
+                className="font-display break-words [overflow-wrap:anywhere] text-xl font-bold"
+              >
                 {jobSummary.jobName}
                 {jobSummary.archived ? ' (Archived)' : ''}
               </h2>
-              <p className="text-xs" style={{ color: 'var(--lotus-ink-muted)' }}>
+              <p
+                className="break-words [overflow-wrap:anywhere] text-xs"
+                style={{ color: 'var(--lotus-ink-muted)' }}
+              >
                 {jobSummary.employer} · {jobSummary.role}
               </p>
             </div>
@@ -72,7 +86,7 @@ export const JobDetailModal: React.FC<JobDetailModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close pay breakdown"
-            className="lotus-btn-secondary touch-target inline-flex items-center justify-center px-2.5"
+            className="lotus-btn-secondary touch-target inline-flex shrink-0 items-center justify-center px-2.5"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -82,7 +96,7 @@ export const JobDetailModal: React.FC<JobDetailModalProps> = ({
         <div className="lotus-card-muted mt-4 grid grid-cols-2 gap-3 p-4">
           <div>
             <p className="text-xs font-medium" style={{ color: 'var(--lotus-ink-muted)' }}>
-              {jobSummary.breakTimeNeededShiftIds.length || (jobSummary.overtimePoolConflict && jobSummary.paidMinutes > 0n) ? 'Known gross subtotal' : 'Gross pay (estimate)'}
+              {hasWorkedSubtotalBlocker ? 'Known gross subtotal' : 'Gross pay (estimate)'}
             </p>
             <p
               className="font-display tabular-nums mt-0.5 text-2xl font-extrabold"
@@ -140,6 +154,32 @@ export const JobDetailModal: React.FC<JobDetailModalProps> = ({
           <p role="alert" className="lotus-card-muted mt-4 p-3 text-sm">
             Break time needed. Open the flagged shift in Overview and add its unpaid break time.
           </p>
+        )}
+        {hasBaseRateNeeded && (
+          <div role="alert" className="lotus-card-muted mt-4 p-3 text-sm" data-testid="job-detail-base-rate-alert">
+            <p className="font-bold">Base rate needed</p>
+            <p className="mt-0.5 text-xs">
+              One or more shifts occurred before this job&apos;s earliest effective base rate. Add an effective base rate covering those dates in Jobs &amp; Rules to complete this total.
+            </p>
+            <button
+              type="button"
+              className="lotus-btn-secondary touch-target mt-2 px-3 text-xs"
+              onClick={() => {
+                onClose();
+                onEditJobRules(jobSummary.jobId);
+              }}
+            >
+              Add base rate
+            </button>
+          </div>
+        )}
+        {hasTagTimeNeeded && (
+          <div role="alert" className="lotus-card-muted mt-4 p-3 text-sm" data-testid="job-detail-tag-time-alert">
+            <p className="font-bold">Tag time needed</p>
+            <p className="mt-0.5 text-xs">
+              One or more overnight shifts carry partial tag hours whose timing across midnight affects pay. Open the flagged shift in Overview to review full-shift or day-specific tag timing.
+            </p>
+          </div>
         )}
         {jobSummary.missingRuleTags.length > 0 && (
           <div
@@ -330,10 +370,12 @@ export const JobDetailModal: React.FC<JobDetailModalProps> = ({
               onClose();
               onEditJobRules(jobSummary.jobId);
             }}
-            className="lotus-btn-secondary inline-flex items-center gap-2 px-4 py-2.5 text-xs"
+            className="lotus-btn-secondary inline-flex max-w-full items-center gap-2 break-words [overflow-wrap:anywhere] px-4 py-2.5 text-left text-xs"
           >
-            <Settings className="h-4 w-4" aria-hidden="true" />
-            Edit {jobSummary.jobName} rules
+            <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 break-words [overflow-wrap:anywhere]">
+              Edit {jobSummary.jobName} rules
+            </span>
           </button>
           <button
             type="button"

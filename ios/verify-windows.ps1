@@ -18,4 +18,36 @@ $sources = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'LotusPayApp'),
     ForEach-Object FullName)
 swiftc -frontend -parse @sources
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
-Write-Output 'Portable Swift tests and iOS source parsing passed. Apple SDK builds and iPhone runtime checks are separate.'
+
+$python = Get-Command python -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not $python) { throw 'Install Python 3 to run the iOS artifact verifier tests.' }
+& $python.Source -B -m unittest (Join-Path $PSScriptRoot 'test_iphone_artifact.py')
+if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+$repoRoot = Split-Path -Parent $PSScriptRoot
+if (Test-Path -LiteralPath (Join-Path $repoRoot 'scripts\package_iphone_kit.py')) {
+    & $python.Source -B -m unittest (Join-Path $repoRoot 'scripts\test_packaging_and_sentinel.py')
+    if ($LASTEXITCODE) { exit $LASTEXITCODE }
+}
+
+$usbTest = Join-Path $PSScriptRoot 'windows\test_usb_install.py'
+& $python.Source -B -c 'import pymobiledevice3' 2>$null
+if ($LASTEXITCODE -eq 0) {
+    & $python.Source -B -m unittest $usbTest
+    if ($LASTEXITCODE) { exit $LASTEXITCODE }
+} else {
+    $uv = Get-Command uv -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($uv) {
+        & $uv.Source run --no-project --no-config --no-python-downloads --offline --with pymobiledevice3==11.75.0 python -B -c 'import pymobiledevice3' 2>$null
+        if ($LASTEXITCODE -eq 0) {
+            & $uv.Source run --no-project --no-config --no-python-downloads --offline --with pymobiledevice3==11.75.0 python -B -m unittest $usbTest
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+        } else {
+            Write-Warning 'Skipping ios/windows/test_usb_install.py (pymobiledevice3 not cached offline; run ios\windows\install.ps1 -Prepare to cache it).'
+        }
+    } else {
+        Write-Warning 'Skipping ios/windows/test_usb_install.py (uv / pymobiledevice3 not installed).'
+    }
+}
+
+Write-Output 'Portable Swift tests, iOS source parsing, and Python verifier tests passed. Apple SDK builds and iPhone runtime checks are separate.'

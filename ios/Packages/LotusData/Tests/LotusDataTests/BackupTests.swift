@@ -145,7 +145,7 @@ final class BackupTests: XCTestCase {
         XCTAssertFalse(preview.warnings.isEmpty)
     }
 
-    func testOverlongLegacyBreakSurvivesRestoreAndRemainsFlaggedForCorrection() throws {
+    func testOverlongBreakIsRejectedBySchemaAndFlaggedByPayEngine() throws {
         let source = try mutate(legacyFixture()) { root in
             var shifts = root["shifts"] as! [Fields]
             shifts[0]["startTime"] = "08:00"
@@ -153,17 +153,18 @@ final class BackupTests: XCTestCase {
             shifts[0]["unpaidBreakMinutes"] = 90
             root["shifts"] = shifts
         }
-        let imported = try Backup.decode(source)
-        let restored = try Backup.decode(Backup.encode(imported))
-        XCTAssertEqual(restored, imported)
-        var shift = restored.shifts[0]
-        XCTAssertEqual(shift.unpaidBreakMinutes, 90)
+        XCTAssertThrowsError(try Backup.decode(source))
+        var ledger = try Backup.decode(legacyFixture())
+        ledger.shifts[0].startTime = "08:00"
+        ledger.shifts[0].endTime = "09:00"
+        ledger.shifts[0].unpaidBreakMinutes = 90
+        XCTAssertThrowsError(try Backup.encode(ledger))
+        let shift = ledger.shifts[0]
         XCTAssertThrowsError(try PayEngine.validateBreaks(shift))
-        let pay = PayEngine.estimate(jobs: restored.jobs, shifts: [shift], from: shift.date, through: shift.date)
+        let pay = PayEngine.estimate(jobs: ledger.jobs, shifts: [shift], from: shift.date, through: shift.date)
         XCTAssertFalse(pay.isComplete)
-        shift.timeZoneID = "America/Chicago"
-        var richer = restored
-        richer.shifts[0] = shift
+        var richer = ledger
+        richer.shifts[0].timeZoneID = "America/Chicago"
         XCTAssertThrowsError(try Backup.encode(richer))
     }
 
@@ -232,5 +233,176 @@ final class BackupTests: XCTestCase {
         XCTAssertThrowsError(try LedgerRows.join(orphaned))
         let gap = rows.filter { $0.id.table != "Shift" || $0.position != 1 }
         XCTAssertThrowsError(try LedgerRows.join(gap))
+    }
+
+    func testSharedConformanceWireVectors() throws {
+        let vectorsURL = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("conformance")
+            .appendingPathComponent("vectors.json")
+        let root = try json(Data(contentsOf: vectorsURL))
+        let wireVectors = try XCTUnwrap(root["wireVectors"] as? [Fields])
+        XCTAssertGreaterThanOrEqual(wireVectors.count, 7)
+
+        for vec in wireVectors {
+            let id = try XCTUnwrap(vec["id"] as? String)
+            let expectSwiftValid = try XCTUnwrap(vec["expectSwiftValid"] as? Bool)
+            let payloadObj = try XCTUnwrap(vec["payload"])
+            let data = try JSONSerialization.data(withJSONObject: payloadObj)
+            if expectSwiftValid {
+                let decoded = try Backup.decode(data)
+                _ = try Backup.encode(decoded, version: 2)
+                if let expectV1 = vec["expectSwiftV1ExportValid"] as? Bool {
+                    if expectV1 {
+                        let v1 = try Backup.encode(decoded, version: 1)
+                        let v1Obj = try json(v1)
+                        XCTAssertEqual(v1Obj["schemaVersion"] as? Int, 1, id)
+                        let reparsed = try Backup.decode(v1)
+                        XCTAssertEqual(reparsed.shifts.count, decoded.shifts.count, id)
+                    } else {
+                        XCTAssertThrowsError(try Backup.encode(decoded, version: 1), id) {
+                            XCTAssertEqual($0 as? BackupError, .needsVersion2, id)
+                        }
+                    }
+                }
+            } else {
+                XCTAssertThrowsError(try Backup.decode(data), "Expected Swift rejection for \(id)")
+            }
+        }
+    }
+
+    func testMigrationReconstructsCaliforniaAndHealthcare880AndBoundary2200() throws {
+        for policy in ["california_daily", "healthcare_8_80"] {
+            let source = try mutate(legacyFixture()) { root in
+                var jobs = root["jobs"] as! [Fields]
+                jobs[0]["overtimePolicy"] = policy
+                jobs[0]["payPeriodAnchorDate"] = "2026-11-16"
+                root["jobs"] = jobs
+                root["shifts"] = [[
+                    "id": "ov-daily",
+                    "jobId": "legacy-job-A",
+                    "date": "2026-11-18",
+                    "startTime": "19:00",
+                    "endTime": "07:00",
+                    "unpaidBreakMinutes": 0,
+                    "tags": [],
+                    "status": "worked"
+                ]]
+            }
+            let preview = try Backup.preview(source)
+            XCTAssertTrue(preview.warnings.isEmpty, policy)
+            XCTAssertEqual(preview.ledger.corrections.count, 1, policy)
+            XCTAssertEqual(preview.ledger.corrections.first?.oldCents, 56_000, policy)
+            XCTAssertEqual(preview.ledger.corrections.first?.newCents, 48_000, policy)
+            _ = try Backup.encode(preview.ledger, version: 2)
+        }
+
+        // LP-22: 2200-12-31 zero-OT overnight crossing must NOT fabricate a bogus -$280 correction.
+        let boundary = try mutate(legacyFixture()) { root in
+            var jobs = root["jobs"] as! [Fields]
+            jobs[0]["overtimePolicy"] = "flsa_40"
+            jobs[0]["workweekStartDay"] = 5 // 2200-12-31 is Wed -> Fri; test exact week boundary on Thu->Fri or Wed->Thu
+            // 2200-12-31 is Wednesday (dow=3), so 2201-01-01 is Thursday (dow=4)
+            jobs[0]["workweekStartDay"] = 4
+            root["jobs"] = jobs
+            root["shifts"] = [[
+                "id": "s-2200",
+                "jobId": "legacy-job-A",
+                "date": "2200-12-31",
+                "startTime": "19:00",
+                "endTime": "07:00",
+                "unpaidBreakMinutes": 0,
+                "tags": [],
+                "status": "worked"
+            ]]
+        }
+        let boundaryPreview = try Backup.preview(boundary)
+        XCTAssertTrue(boundaryPreview.warnings.isEmpty)
+        XCTAssertTrue(boundaryPreview.ledger.corrections.isEmpty)
+        _ = try Backup.encode(boundaryPreview.ledger, version: 1)
+    }
+
+    func testExplicitJsonNullOptionalFieldsAccepted() throws {
+        let withNulls = try mutate(legacyFixture()) { root in
+            root["exportedAt"] = NSNull()
+            root["format"] = NSNull()
+            var shifts = root["shifts"] as! [Fields]
+            shifts[0]["notes"] = NSNull()
+            root["shifts"] = shifts
+        }
+        let decoded = try Backup.decode(withNulls)
+        XCTAssertNil(decoded.exportedAt)
+        XCTAssertNil(decoded.shifts[0].notes)
+    }
+
+    func testUnambiguousTimeZoneExportsV1AndWebV2() throws {
+        var ledger = try Backup.decode(legacyFixture())
+        ledger.shifts.removeLast()
+        ledger.corrections = []
+        ledger.shifts[0].timeZoneID = "America/Chicago"
+
+        // Plain non-DST shift with default timeZoneID exports cleanly to v1 and encodeWeb.
+        let v1 = try Backup.encode(ledger, version: 1)
+        let v1Decoded = try Backup.decode(v1)
+        XCTAssertNil(v1Decoded.shifts[0].timeZoneID)
+
+        // Adding timedBreaks exports cleanly via encodeWeb as v2 lotuspay-web.
+        ledger.shifts[0].unpaidBreakMinutes = 30
+        ledger.shifts[0].timedBreaks = [.init(offsetMinutes: 180, minutes: 30)]
+        let webV2 = try Backup.encodeWeb(ledger)
+        let webObj = try json(webV2)
+        XCTAssertEqual(webObj["schemaVersion"] as? Int, 2)
+        XCTAssertEqual(webObj["format"] as? String, "lotuspay-web")
+        XCTAssertNil(webObj["corrections"])
+        XCTAssertNil(webObj["historicalEstimates"])
+        let webDecoded = try Backup.decode(webV2)
+        XCTAssertNil(webDecoded.shifts[0].timeZoneID)
+        XCTAssertEqual(webDecoded.shifts[0].timedBreaks, [.init(offsetMinutes: 180, minutes: 30)])
+
+        // A true DST spring-forward zoned shift still requires version 2.
+        ledger.shifts[0].date = "2026-03-07"
+        ledger.shifts[0].startTime = "19:00"
+        ledger.shifts[0].endTime = "07:00"
+        ledger.shifts[0].unpaidBreakMinutes = 0
+        ledger.shifts[0].timedBreaks = nil
+        XCTAssertThrowsError(try Backup.encode(ledger, version: 1)) {
+            XCTAssertEqual($0 as? BackupError, .needsVersion2)
+        }
+    }
+
+    func testPortableRecoverySnapshotsBoundingAndPreservation() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("LotusPayAutoSnap-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let base = try Backup.decode(legacyFixture())
+        let preURL = dir.appendingPathComponent(RecoverySnapshots.makePreImportName())
+        try Backup.encode(base).write(to: preURL, options: .atomic)
+
+        for step in 1...5 {
+            var next = base
+            next.revision = step
+            let staged = try RecoverySnapshots.stageAutoSave(next, in: dir) { data, url in
+                try data.write(to: url, options: .atomic)
+            }
+            let ts = Date(timeIntervalSince1970: 1_700_000_000 + Double(step * 60))
+            try FileManager.default.setAttributes([.modificationDate: ts], ofItemAtPath: staged.path)
+            RecoverySnapshots.pruneAutoSaves(in: dir)
+        }
+
+        let listed = try RecoverySnapshots.list(in: dir)
+        let autos = listed.filter { RecoverySnapshots.isAutoSave($0.lastPathComponent) }
+        let pre = listed.filter { RecoverySnapshots.isPreImport($0.lastPathComponent) }
+        XCTAssertEqual(autos.count, RecoverySnapshots.maxAutoSnapshots)
+        XCTAssertEqual(pre.count, 1)
+        XCTAssertEqual(try Backup.decode(Backup.read(from: autos[0])).revision, 5)
+        XCTAssertEqual(try Backup.decode(Backup.read(from: autos[2])).revision, 3)
+        XCTAssertEqual(try Backup.decode(Backup.read(from: pre[0])), base)
     }
 }

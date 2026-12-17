@@ -240,7 +240,7 @@ export const CheckPayTab: React.FC<CheckPayTabProps> = ({
           </div>
 
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <div>
+            <div className="min-w-0">
               <label htmlFor="chk-job" className="block text-xs font-semibold" style={{ color: 'var(--lotus-ink-muted)' }}>
                 Employer / Job
               </label>
@@ -308,8 +308,12 @@ export const CheckPayTab: React.FC<CheckPayTabProps> = ({
 
             {/* Quick Pay-Period Picker derived from selectedJob's real cadence (S3-W5) */}
             {recentPeriods.length > 0 && (
-              <div className="sm:col-span-2">
-                <label htmlFor="chk-period-preset" className="block text-xs font-semibold" style={{ color: 'var(--lotus-ink-muted)' }}>
+              <div className="min-w-0 sm:col-span-2">
+                <label
+                  htmlFor="chk-period-preset"
+                  className="block break-words [overflow-wrap:anywhere] text-xs font-semibold"
+                  style={{ color: 'var(--lotus-ink-muted)' }}
+                >
                   Quick pick a {selectedJob?.name} pay period
                 </label>
                 <select
@@ -370,7 +374,7 @@ export const CheckPayTab: React.FC<CheckPayTabProps> = ({
 
           {expectedContext && expectedContext.shiftCalculations.length === 0 && !dateError && (
             <p
-              className="mt-3 rounded-xl border px-3 py-2 text-xs font-medium"
+              className="mt-3 break-words [overflow-wrap:anywhere] rounded-xl border px-3 py-2 text-xs font-medium"
               style={{
                 backgroundColor: 'var(--lotus-warning-bg)',
                 borderColor: 'var(--lotus-warning-border)',
@@ -422,7 +426,7 @@ export const CheckPayTab: React.FC<CheckPayTabProps> = ({
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="e.g., Emailed payroll about Sat Charge line"
-                className="lotus-input mt-1 text-sm"
+                className="lotus-input mt-1"
               />
             </div>
             {dateError && (
@@ -579,8 +583,8 @@ export const CheckPayTab: React.FC<CheckPayTabProps> = ({
                   key={p.id}
                   className="lotus-card-muted flex flex-wrap items-center justify-between gap-3 p-3.5 text-xs"
                 >
-                  <div className="min-w-0">
-                    <p className="font-bold">
+                  <div className="min-w-0 flex-1">
+                    <p className="break-words [overflow-wrap:anywhere] font-bold">
                       {jobName} · {formatDateRange(p.periodStart, p.periodEnd)}
                     </p>
                     <p style={{ color: 'var(--lotus-ink-muted)' }}>
@@ -588,7 +592,10 @@ export const CheckPayTab: React.FC<CheckPayTabProps> = ({
                       Payday {formatDateShort(p.payday)}
                     </p>
                     {p.notes && (
-                      <p className="mt-1 italic" style={{ color: 'var(--lotus-ink-muted)' }}>
+                      <p
+                        className="mt-1 break-words [overflow-wrap:anywhere] italic"
+                        style={{ color: 'var(--lotus-ink-muted)' }}
+                      >
                         Note: {p.notes}
                       </p>
                     )}

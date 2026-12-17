@@ -31,7 +31,7 @@ interface JobsTabProps {
   focusedJobId: string | null;
   openBlankJobSignal: number;
   onClearFocusedJob: () => void;
-  onSaveJob: (job: Job) => void;
+  onSaveJob: (job: Job) => boolean;
   onToggleArchiveJob: (jobId: string) => void;
 }
 
@@ -528,7 +528,7 @@ export const JobsTab: React.FC<JobsTabProps> = ({
       const parsedOffset = Number(paydayOffsetText.trim() || '0');
       const clampedOffset = Math.min(31, Math.max(0, Math.round(Number.isFinite(parsedOffset) ? parsedOffset : 0)));
       const clampedWwStart = Math.min(6, Math.max(0, Math.round(editingJob.workweekStartDay || 0)));
-      onSaveJob({
+      const saved = onSaveJob({
         ...editingJob,
         name: editingJob.name.trim().slice(0, 80),
         employer: (editingJob.employer.trim() || editingJob.name.trim()).slice(0, 80),
@@ -538,8 +538,14 @@ export const JobsTab: React.FC<JobsTabProps> = ({
         workweekStartDay: clampedWwStart,
         rateHistory: updatedHistory,
       });
-      setEditingJob(null);
-      setFormError('');
+      if (saved) {
+        setEditingJob(null);
+        setFormError('');
+      } else {
+        setFormError(
+          'Read-only recovery mode is active — restore a JSON backup or wipe in Profile before saving new jobs.'
+        );
+      }
     } catch (err) {
       setFormError(
         err instanceof Error ? err.message : 'Please check your base rate and pay-period anchor date.'
@@ -558,9 +564,9 @@ export const JobsTab: React.FC<JobsTabProps> = ({
 
     return (
       <form onSubmit={saveDraftJob} className="space-y-5" data-testid="job-editor-form">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <h2 className="font-display text-xl font-bold">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0 flex-1">
+            <h2 className="font-display break-words [overflow-wrap:anywhere] text-xl font-bold">
               {jobs.some((j) => j.id === editingJob.id) ? `Edit ${editingJob.name}` : 'Add New Job'}
             </h2>
             <p className="text-xs" style={{ color: 'var(--lotus-ink-muted)' }}>
@@ -570,7 +576,7 @@ export const JobsTab: React.FC<JobsTabProps> = ({
           <button
             type="button"
             onClick={() => setEditingJob(null)}
-            className="lotus-btn-secondary px-4 py-2 text-xs"
+            className="lotus-btn-secondary shrink-0 px-4 py-2 text-xs"
           >
             Back to jobs
           </button>
@@ -581,7 +587,7 @@ export const JobsTab: React.FC<JobsTabProps> = ({
           <h3 className="font-display text-base font-bold">Job details &amp; lotus color</h3>
 
           <div className="grid gap-3 sm:grid-cols-2">
-            <div>
+            <div className="min-w-0">
               <label htmlFor="job-name" className="block text-xs font-semibold" style={{ color: 'var(--lotus-ink-muted)' }}>
                 Job nickname *
               </label>
@@ -717,7 +723,7 @@ export const JobsTab: React.FC<JobsTabProps> = ({
                   }
                 }}
                 aria-label="Raise effective date"
-                className="lotus-input text-sm"
+                className="lotus-input"
               />
               <input
                 type="text"
@@ -732,7 +738,7 @@ export const JobsTab: React.FC<JobsTabProps> = ({
                 }}
                 placeholder="New $/hr (e.g. 45.00)"
                 aria-label="New hourly rate"
-                className="lotus-input text-sm"
+                className="lotus-input"
               />
               <input
                 type="text"
@@ -747,7 +753,7 @@ export const JobsTab: React.FC<JobsTabProps> = ({
                 }}
                 placeholder="Note (optional)"
                 aria-label="Raise note"
-                className="lotus-input text-sm"
+                className="lotus-input"
               />
               <button
                 type="button"
@@ -770,7 +776,7 @@ export const JobsTab: React.FC<JobsTabProps> = ({
           <h3 className="font-display text-base font-bold">Pay schedule, state &amp; overtime</h3>
 
           <div className="grid gap-3 sm:grid-cols-2">
-            <div>
+            <div className="min-w-0">
               <label htmlFor="job-state" className="block text-xs font-semibold" style={{ color: 'var(--lotus-ink-muted)' }}>
                 Work state (default {defaultStateInfo.name})
               </label>
@@ -915,7 +921,7 @@ export const JobsTab: React.FC<JobsTabProps> = ({
               </select>
             </div>
 
-            <div>
+            <div className="min-w-0">
               <label htmlFor="job-emp-group" className="block text-xs font-semibold" style={{ color: 'var(--lotus-ink-muted)' }}>
                 Overtime employer grouping
               </label>
@@ -1081,7 +1087,7 @@ export const JobsTab: React.FC<JobsTabProps> = ({
                 {editingRuleId ? 'Edit pay rule' : 'Configure new pay rule'}
               </p>
               <div className="grid gap-3 sm:grid-cols-2">
-                <div>
+                <div className="min-w-0">
                   <label htmlFor="rule-name" className="block font-semibold">
                     Rule name
                   </label>
@@ -1097,10 +1103,10 @@ export const JobsTab: React.FC<JobsTabProps> = ({
                         commitRuleToDraft();
                       }
                     }}
-                    className="lotus-input mt-1 text-sm"
+                    className="lotus-input mt-1"
                   />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <label htmlFor="rule-kind" className="block font-semibold">
                     Rule type
                   </label>
@@ -1108,7 +1114,7 @@ export const JobsTab: React.FC<JobsTabProps> = ({
                     id="rule-kind"
                     value={ruleKind}
                     onChange={(e) => setRuleKind(e.target.value as PayRuleKind)}
-                    className="lotus-input mt-1 text-sm"
+                    className="lotus-input mt-1"
                   >
                     <option value="time_window">Time / Day window (Night, Weekend)</option>
                     <option value="tag_hourly">Tagged shift +$/hr (Charge, Flip +$20/hr)</option>
@@ -1119,7 +1125,7 @@ export const JobsTab: React.FC<JobsTabProps> = ({
                 </div>
 
                 {(ruleKind === 'tag_hourly' || ruleKind === 'tag_multiplier' || ruleKind === 'flat_shift') && (
-                  <div>
+                  <div className="min-w-0">
                     <label htmlFor="rule-tag" className="block font-semibold">
                       Matches shift tag
                     </label>
@@ -1130,13 +1136,13 @@ export const JobsTab: React.FC<JobsTabProps> = ({
                       value={ruleTagKey}
                       onChange={(e) => setRuleTagKey(e.target.value)}
                       placeholder="flip, charge, preceptor..."
-                      className="lotus-input mt-1 text-sm"
+                      className="lotus-input mt-1"
                     />
                   </div>
                 )}
 
                 {ruleKind === 'holiday_date' && (
-                  <div>
+                  <div className="min-w-0">
                     <label htmlFor="rule-hmode" className="block font-semibold">
                       Holiday pay method
                     </label>
@@ -1144,7 +1150,7 @@ export const JobsTab: React.FC<JobsTabProps> = ({
                       id="rule-hmode"
                       value={ruleHolidayMode}
                       onChange={(e) => setRuleHolidayMode(e.target.value as 'multiplier' | 'hourly')}
-                      className="lotus-input mt-1 text-sm"
+                      className="lotus-input mt-1"
                     >
                       <option value="multiplier">Multiple of base (e.g. 1.5×)</option>
                       <option value="hourly">Extra hourly (+$/hr)</option>
@@ -1155,7 +1161,7 @@ export const JobsTab: React.FC<JobsTabProps> = ({
                 {(ruleKind === 'time_window' ||
                   ruleKind === 'tag_hourly' ||
                   (ruleKind === 'holiday_date' && ruleHolidayMode === 'hourly')) && (
-                  <div>
+                  <div className="min-w-0">
                     <label htmlFor="rule-rate" className="block font-semibold">
                       Extra hourly amount (+$/hr)
                     </label>
@@ -1165,14 +1171,14 @@ export const JobsTab: React.FC<JobsTabProps> = ({
                       inputMode="decimal"
                       value={ruleRateStr}
                       onChange={(e) => setRuleRateStr(e.target.value)}
-                      className="lotus-input mt-1 text-sm"
+                      className="lotus-input mt-1"
                     />
                   </div>
                 )}
 
                 {(ruleKind === 'tag_multiplier' ||
                   (ruleKind === 'holiday_date' && ruleHolidayMode === 'multiplier')) && (
-                  <div>
+                  <div className="min-w-0">
                     <label htmlFor="rule-mult" className="block font-semibold">
                       Total base multiplier (e.g. 1.5 for 1.5× base)
                     </label>
@@ -1182,13 +1188,13 @@ export const JobsTab: React.FC<JobsTabProps> = ({
                       inputMode="decimal"
                       value={ruleMultStr}
                       onChange={(e) => setRuleMultStr(e.target.value)}
-                      className="lotus-input mt-1 text-sm"
+                      className="lotus-input mt-1"
                     />
                   </div>
                 )}
 
                 {ruleKind === 'flat_shift' && (
-                  <div>
+                  <div className="min-w-0">
                     <label htmlFor="rule-flat" className="block font-semibold">
                       Flat bonus per shift ($)
                     </label>
@@ -1198,7 +1204,7 @@ export const JobsTab: React.FC<JobsTabProps> = ({
                       inputMode="decimal"
                       value={ruleFlatStr}
                       onChange={(e) => setRuleFlatStr(e.target.value)}
-                      className="lotus-input mt-1 text-sm"
+                      className="lotus-input mt-1"
                     />
                   </div>
                 )}
@@ -1219,7 +1225,7 @@ export const JobsTab: React.FC<JobsTabProps> = ({
 
                     {ruleUseWeeklySpan ? (
                       <>
-                        <div>
+                        <div className="min-w-0">
                           <label htmlFor="rule-span-start-day" className="block font-semibold">
                             Starts on day
                           </label>
@@ -1227,7 +1233,7 @@ export const JobsTab: React.FC<JobsTabProps> = ({
                             id="rule-span-start-day"
                             value={ruleSpanStartDay}
                             onChange={(e) => setRuleSpanStartDay(Number(e.target.value))}
-                            className="lotus-input mt-1 text-sm"
+                            className="lotus-input mt-1"
                           >
                             {DAY_LABELS.map((d, i) => (
                               <option key={d} value={i}>
@@ -1236,7 +1242,7 @@ export const JobsTab: React.FC<JobsTabProps> = ({
                             ))}
                           </select>
                         </div>
-                        <div>
+                        <div className="min-w-0">
                           <label htmlFor="rule-span-end-day" className="block font-semibold">
                             Ends on day
                           </label>
@@ -1244,7 +1250,7 @@ export const JobsTab: React.FC<JobsTabProps> = ({
                             id="rule-span-end-day"
                             value={ruleSpanEndDay}
                             onChange={(e) => setRuleSpanEndDay(Number(e.target.value))}
-                            className="lotus-input mt-1 text-sm"
+                            className="lotus-input mt-1"
                           >
                             {DAY_LABELS.map((d, i) => (
                               <option key={d} value={i}>
@@ -1287,7 +1293,7 @@ export const JobsTab: React.FC<JobsTabProps> = ({
                       </fieldset>
                     )}
 
-                    <div>
+                    <div className="min-w-0">
                       <label htmlFor="rule-start" className="block font-semibold">
                         Window start (24h HH:MM)
                       </label>
@@ -1296,10 +1302,10 @@ export const JobsTab: React.FC<JobsTabProps> = ({
                         type="text"
                         value={ruleStartTime}
                         onChange={(e) => setRuleStartTime(e.target.value)}
-                        className="lotus-input mt-1 text-sm"
+                        className="lotus-input mt-1"
                       />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <label htmlFor="rule-end" className="block font-semibold">
                         Window end (24h HH:MM, or 24:00)
                       </label>
@@ -1308,10 +1314,10 @@ export const JobsTab: React.FC<JobsTabProps> = ({
                         type="text"
                         value={ruleEndTime}
                         onChange={(e) => setRuleEndTime(e.target.value)}
-                        className="lotus-input mt-1 text-sm"
+                        className="lotus-input mt-1"
                       />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <label htmlFor="rule-wmode" className="block font-semibold">
                         Window overlap rule
                       </label>
@@ -1321,7 +1327,7 @@ export const JobsTab: React.FC<JobsTabProps> = ({
                         onChange={(e) =>
                           setRuleWindowMode(e.target.value as 'exact_overlap' | 'majority_shift')
                         }
-                        className="lotus-input mt-1 text-sm"
+                        className="lotus-input mt-1"
                       >
                         <option value="exact_overlap">Exact hours inside window</option>
                         <option value="majority_shift">Majority of shift (&gt;=50% gets whole shift)</option>
@@ -1331,7 +1337,7 @@ export const JobsTab: React.FC<JobsTabProps> = ({
                 )}
 
                 {ruleKind === 'holiday_date' && (
-                  <div className="sm:col-span-2">
+                  <div className="min-w-0 sm:col-span-2">
                     <label htmlFor="rule-hdates" className="block font-semibold">
                       Holiday dates (comma-separated YYYY-MM-DD)
                     </label>
@@ -1340,12 +1346,12 @@ export const JobsTab: React.FC<JobsTabProps> = ({
                       type="text"
                       value={ruleHolidayDates}
                       onChange={(e) => setRuleHolidayDates(e.target.value)}
-                      className="lotus-input mt-1 text-sm"
+                      className="lotus-input mt-1"
                     />
                   </div>
                 )}
 
-                <div className="sm:col-span-2">
+                <div className="min-w-0 sm:col-span-2">
                   <label htmlFor="rule-source-note" className="block font-semibold">
                     Handbook / rule note (optional)
                   </label>
@@ -1356,7 +1362,7 @@ export const JobsTab: React.FC<JobsTabProps> = ({
                     value={ruleSourceNote}
                     onChange={(e) => setRuleSourceNote(e.target.value)}
                     placeholder="e.g., RN Handbook p. 14 — weekends Fri 7p–Mon 7a"
-                    className="lotus-input mt-1 text-sm"
+                    className="lotus-input mt-1"
                   />
                 </div>
               </div>
@@ -1377,7 +1383,7 @@ export const JobsTab: React.FC<JobsTabProps> = ({
                   onChange={(e) =>
                     setRuleStacking(e.target.value as 'stack' | 'replace_lower_in_group')
                   }
-                  className="lotus-input w-auto text-sm"
+                  className="lotus-input w-auto"
                 >
                   <option value="stack">Stacks with other rules</option>
                   <option value="replace_lower_in_group">Highest wins in group</option>
@@ -1390,7 +1396,7 @@ export const JobsTab: React.FC<JobsTabProps> = ({
                     value={ruleExclGroup}
                     onChange={(e) => setRuleExclGroup(e.target.value)}
                     placeholder="Group name (e.g., premium)"
-                    className="lotus-input w-48 text-sm"
+                    className="lotus-input w-48"
                   />
                 )}
               </div>
@@ -1486,24 +1492,29 @@ export const JobsTab: React.FC<JobsTabProps> = ({
           {activeJobs.map((job) => {
             const latestBase = getBaseRateForDate(job, '2200-12-31');
             return (
-              <article key={job.id} className="lotus-card p-5" data-testid={`jobs-list-${job.id}`}>
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="flex items-start gap-3">
+              <article key={job.id} className="lotus-card min-w-0 p-5" data-testid={`jobs-list-${job.id}`}>
+                <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
+                  <div className="flex min-w-0 flex-1 items-start gap-3">
                     <span
                       className="mt-1.5 h-4 w-4 shrink-0 rounded-full"
                       style={{ backgroundColor: job.colorHex }}
                       aria-hidden="true"
                     />
-                    <div>
-                      <h3 className="font-display text-lg font-bold">{job.name}</h3>
-                      <p className="text-xs" style={{ color: 'var(--lotus-ink-muted)' }}>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="font-display break-words [overflow-wrap:anywhere] text-lg font-bold">
+                        {job.name}
+                      </h3>
+                      <p
+                        className="break-words [overflow-wrap:anywhere] text-xs"
+                        style={{ color: 'var(--lotus-ink-muted)' }}
+                      >
                         <Building2 className="mr-1 inline h-3.5 w-3.5" aria-hidden="true" />
                         {job.employer} · {job.role} · {job.state}
                       </p>
                     </div>
                   </div>
 
-                  <div className="text-right">
+                  <div className="shrink-0 text-right">
                     <p className="font-display tabular-nums text-lg font-bold">
                       {formatCents(latestBase)}/hr
                     </p>
@@ -1513,7 +1524,11 @@ export const JobsTab: React.FC<JobsTabProps> = ({
                   </div>
                 </div>
 
-                {poolConflicts.has(job.employerGroupId) && <p className="mt-2 text-sm font-semibold">{poolConflicts.get(job.employerGroupId)}</p>}
+                {poolConflicts.has(job.employerGroupId) && (
+                  <p className="mt-2 break-words [overflow-wrap:anywhere] text-sm font-semibold">
+                    {poolConflicts.get(job.employerGroupId)}
+                  </p>
+                )}
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   {job.payRules.length === 0 ? (
                     <span className="text-xs" style={{ color: 'var(--lotus-ink-muted)' }}>
@@ -1523,14 +1538,14 @@ export const JobsTab: React.FC<JobsTabProps> = ({
                     job.payRules.map((r) => (
                       <span
                         key={r.id}
-                        className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium"
+                        className="inline-flex max-w-full items-center gap-1 break-words [overflow-wrap:anywhere] rounded-full px-2.5 py-1 text-xs font-medium"
                         style={{
                           backgroundColor: 'var(--lotus-surface-muted)',
                           color: 'var(--lotus-ink)',
                         }}
                       >
                         <ShieldCheck
-                          className="h-3 w-3"
+                          className="h-3 w-3 shrink-0"
                           style={{ color: 'var(--lotus-secondary)' }}
                           aria-hidden="true"
                         />
@@ -1575,20 +1590,28 @@ export const JobsTab: React.FC<JobsTabProps> = ({
           {archivedJobs.map((job) => (
             <div
               key={job.id}
-              className="lotus-card-muted flex items-center justify-between p-3.5 text-xs"
+              className="lotus-card-muted flex flex-wrap items-center justify-between gap-2 p-3.5 text-xs"
             >
-              <span>
+              <span className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">
                 <strong>{job.name}</strong> · {job.employer}
               </span>
-              <button type="button" className="lotus-btn-secondary px-3 py-1.5 text-xs"
-                aria-label={`Edit archived ${job.name}`} onClick={() => openEditor(job)}>Edit</button>
-              <button
-                type="button"
-                onClick={() => onToggleArchiveJob(job.id)}
-                className="lotus-btn-secondary px-3 py-1.5 text-xs"
-              >
-                Restore
-              </button>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  className="lotus-btn-secondary px-3 py-1.5 text-xs"
+                  aria-label={`Edit archived ${job.name}`}
+                  onClick={() => openEditor(job)}
+                >
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onToggleArchiveJob(job.id)}
+                  className="lotus-btn-secondary px-3 py-1.5 text-xs"
+                >
+                  Restore
+                </button>
+              </div>
             </div>
           ))}
         </section>

@@ -47,15 +47,16 @@ final class LocalLedgerStoreTests: XCTestCase {
         c.shifts.removeLast()
         let store = try LocalLedgerStore(directory: directory)
         try store.save(a)
+        XCTAssertEqual(try LocalLedgerStore.recoveryBackups(in: directory).filter { $0.lastPathComponent.hasPrefix("AutoSave-") }.count, 1)
         try store.replace(b)
-        let previous = try LocalLedgerStore.recoveryBackups(in: directory)
+        let previous = try LocalLedgerStore.recoveryBackups(in: directory).filter { $0.lastPathComponent.hasPrefix("PreImport-") }
         XCTAssertEqual(previous.count, 1)
         XCTAssertEqual(try Backup.decode(Backup.read(from: previous[0])), a)
         try store.replace(b)
-        XCTAssertEqual(try LocalLedgerStore.recoveryBackups(in: directory), previous)
+        XCTAssertEqual(try LocalLedgerStore.recoveryBackups(in: directory).filter { $0.lastPathComponent.hasPrefix("PreImport-") }, previous)
         store.beforeCommit = { throw NSError(domain: NSCocoaErrorDomain, code: NSFileWriteOutOfSpaceError) }
         XCTAssertThrowsError(try store.replace(c)) { XCTAssertEqual($0 as? BackupError, .storageFull) }
-        XCTAssertEqual(try LocalLedgerStore.recoveryBackups(in: directory), previous)
+        XCTAssertEqual(try LocalLedgerStore.recoveryBackups(in: directory).filter { $0.lastPathComponent.hasPrefix("PreImport-") }, previous)
         XCTAssertEqual(try store.load(), b)
         XCTAssertEqual(try LocalLedgerStore(directory: directory).load(), b)
         XCTAssertThrowsError(try store.restorePrevious())
@@ -64,7 +65,29 @@ final class LocalLedgerStoreTests: XCTestCase {
         XCTAssertEqual(try store.restorePrevious(), a)
         XCTAssertEqual(try store.load(), a)
         XCTAssertThrowsError(try store.restorePrevious()) { XCTAssertEqual($0 as? BackupError, .noPreviousImport) }
-        XCTAssertTrue(try LocalLedgerStore.recoveryBackups(in: directory).isEmpty)
+        XCTAssertTrue(try LocalLedgerStore.recoveryBackups(in: directory).filter { $0.lastPathComponent.hasPrefix("PreImport-") }.isEmpty)
+    }
+
+    func testManualSavesCreateBoundedAutoRecoverySnapshotsWithoutClobberingUndo() throws {
+        let base = try Backup.decode(legacyFixture())
+        let store = try LocalLedgerStore(directory: directory)
+        for step in 1...5 {
+            var next = base
+            next.revision = step
+            next.theme = step % 2 == 0 ? "jade-pond" : "lotus-dawn"
+            try store.save(next)
+        }
+        let autos = try LocalLedgerStore.recoveryBackups(in: directory).filter { $0.lastPathComponent.hasPrefix("AutoSave-") }
+        XCTAssertEqual(autos.count, RecoverySnapshots.maxAutoSnapshots)
+        XCTAssertEqual(try Backup.decode(Backup.read(from: autos[0])).revision, 5)
+        store.beforeCommit = { throw NSError(domain: NSCocoaErrorDomain, code: NSFileWriteOutOfSpaceError) }
+        var failed = base
+        failed.revision = 99
+        XCTAssertThrowsError(try store.save(failed)) { XCTAssertEqual($0 as? BackupError, .storageFull) }
+        store.beforeCommit = nil
+        let afterFail = try LocalLedgerStore.recoveryBackups(in: directory).filter { $0.lastPathComponent.hasPrefix("AutoSave-") }
+        XCTAssertEqual(afterFail.count, RecoverySnapshots.maxAutoSnapshots)
+        XCTAssertEqual(try Backup.decode(Backup.read(from: afterFail[0])).revision, 5)
     }
 
     func testTwoOpenStoresRejectAStaleWriter() throws {
@@ -106,7 +129,7 @@ final class LocalLedgerStoreTests: XCTestCase {
             let store = try LocalLedgerStore(directory: directory)
             try store.save(data)
             try store.replace(replacement)
-            let file = try XCTUnwrap(LocalLedgerStore.recoveryBackups(in: directory).first)
+            let file = try XCTUnwrap(LocalLedgerStore.recoveryBackups(in: directory).first { $0.lastPathComponent.hasPrefix("PreImport-") })
             try Backup.encode(Ledger()).write(to: file)
             XCTAssertThrowsError(try store.restorePrevious()) { XCTAssertEqual($0 as? BackupError, .damagedStore) }
             XCTAssertEqual(try store.load(), replacement)
@@ -117,7 +140,9 @@ final class LocalLedgerStoreTests: XCTestCase {
         try damaged.write(to: url, options: .atomic)
         XCTAssertThrowsError(try LocalLedgerStore(directory: directory))
         XCTAssertEqual(try Data(contentsOf: url), damaged)
-        XCTAssertEqual(try LocalLedgerStore.recoveryBackups(in: directory), [snapshot])
+        let backups = try LocalLedgerStore.recoveryBackups(in: directory)
+        XCTAssertTrue(backups.contains(snapshot))
+        XCTAssertTrue(backups.contains { $0.lastPathComponent.hasPrefix("AutoSave-") })
         XCTAssertEqual(try Backup.decode(Backup.read(from: snapshot)), data)
     }
 

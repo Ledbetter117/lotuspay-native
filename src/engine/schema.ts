@@ -1,12 +1,116 @@
 import { z } from 'zod';
+z.config({ jitless: true });
 import {
   centsToPlainDecimal,
   parseDollarsToCents,
   parseMultiplierToBps,
   parseSignedDollarsToCents,
 } from './money';
-import { isWithinPayrollYearRange, parseTimeToMinutes, validateTimedBreaks } from './dates';
-import type { AppStateData, Job, JobDeductionSettings, PayRule, PaycheckRecord } from './types';
+import {
+  addDays,
+  computeWallElapsedMinutes,
+  isWithinPayrollYearRange,
+  parseDateYmd,
+  parseTimeToMinutes,
+  validateTimedBreaks,
+} from './dates';
+import type {
+  AppStateData,
+  Job,
+  JobDeductionSettings,
+  PayRule,
+  PaycheckRecord,
+  Shift,
+} from './types';
+
+const NATIVE_BACKUP_MSG = 'Open this native backup in the iPhone app.';
+
+const tzFormatterCache = new Map<string, Intl.DateTimeFormat | null>();
+
+function getTzFormatter(timeZoneID: string): Intl.DateTimeFormat | null {
+  if (tzFormatterCache.has(timeZoneID)) return tzFormatterCache.get(timeZoneID)!;
+  try {
+    const fmt = new Intl.DateTimeFormat('en-CA', {
+      timeZone: timeZoneID,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    });
+    tzFormatterCache.set(timeZoneID, fmt);
+    return fmt;
+  } catch {
+    tzFormatterCache.set(timeZoneID, null);
+    return null;
+  }
+}
+
+function localAsUtcMs(fmt: Intl.DateTimeFormat, utcMs: number): number {
+  let y = 0;
+  let m = 0;
+  let d = 0;
+  let h = 0;
+  let mn = 0;
+  for (const part of fmt.formatToParts(new Date(utcMs))) {
+    if (part.type === 'year') y = Number(part.value);
+    else if (part.type === 'month') m = Number(part.value);
+    else if (part.type === 'day') d = Number(part.value);
+    else if (part.type === 'hour') h = Number(part.value) % 24;
+    else if (part.type === 'minute') mn = Number(part.value);
+  }
+  return Date.UTC(y, m - 1, d, h, mn);
+}
+
+function resolveUniqueInstantMs(ymd: string, minuteOfDay: number, fmt: Intl.DateTimeFormat): number | null {
+  const { year, month, day } = parseDateYmd(ymd);
+  const nominalMs = Date.UTC(year, month - 1, day, 0, minuteOfDay);
+  const offsets = new Set<number>();
+  for (let probeHours = -36; probeHours <= 36; probeHours += 6) {
+    const probeMs = nominalMs + probeHours * 3_600_000;
+    offsets.add(localAsUtcMs(fmt, probeMs) - probeMs);
+  }
+  const candidates: number[] = [];
+  for (const off of offsets) {
+    const cand = nominalMs - off;
+    if (localAsUtcMs(fmt, cand) === nominalMs && !candidates.includes(cand)) {
+      candidates.push(cand);
+    }
+  }
+  return candidates.length === 1 ? candidates[0]! : null;
+}
+
+/**
+ * Resolves an unambiguous IANA timeZoneID on a native shift to its exact DST delta
+ * (zonedElapsed - wallElapsed, in minutes). Returns null if the zone is invalid,
+ * either endpoint falls in a DST gap or repeated hour, or delta exceeds ±120 min.
+ */
+function resolveZonedDstDelta(
+  date: string,
+  startTime: string,
+  endTime: string,
+  timeZoneID: string
+): number | null {
+  const fmt = getTzFormatter(timeZoneID);
+  if (!fmt) return null;
+  try {
+    const startMin = parseTimeToMinutes(startTime, false);
+    const endMin = parseTimeToMinutes(endTime, true);
+    const wallElapsed = computeWallElapsedMinutes(startTime, endTime);
+    const endDate = endMin <= startMin ? addDays(date, 1) : date;
+    const fromUtc = resolveUniqueInstantMs(date, startMin, fmt);
+    const toUtc = resolveUniqueInstantMs(endDate, endMin, fmt);
+    if (fromUtc === null || toUtc === null) return null;
+    const zonedElapsed = (toUtc - fromUtc) / 60_000;
+    if (!Number.isInteger(zonedElapsed) || zonedElapsed <= 0 || zonedElapsed > 2880) return null;
+    const delta = zonedElapsed - wallElapsed;
+    if (delta < -120 || delta > 120) return null;
+    return delta;
+  } catch {
+    return null;
+  }
+}
 
 export const FORBIDDEN_PROTO_KEYS = new Set([
   '__proto__',
@@ -130,6 +234,9 @@ const payRuleJsonSchema = z.object({
 }).refine(
   (r) => (r.spanStartDay === undefined) === (r.spanEndDay === undefined),
   'spanStartDay and spanEndDay must both be set together'
+).refine(
+  (r) => r.spanStartDay !== undefined || (r.windowStartMin === undefined) === (r.windowEndMin === undefined),
+  'windowStartMin and windowEndMin must both be set together'
 );
 
 const jobJsonSchema = z.object({
@@ -169,10 +276,10 @@ const shiftJsonSchema = z.object({
   unpaidBreakMinutes: z.number().int().min(0).max(480),
   timedBreaks: z.array(z.object({
     offsetMinutes: z.number().int().min(0).max(1559), minutes: z.number().int().min(1).max(480),
-  }).strict()).min(1).max(480).optional(),
-  timeZoneID: z.never().optional(),
-  startFold: z.never().optional(),
-  endFold: z.never().optional(),
+  }).strict()).max(480).optional(),
+  timeZoneID: z.string().max(100).optional(),
+  startFold: z.number().int().min(0).max(1).optional(),
+  endFold: z.number().int().min(0).max(1).optional(),
   tags: z.array(shiftTagJsonSchema).max(20),
   status: z.enum(['worked', 'scheduled', 'cancelled']),
   dstAdjustmentMinutes: z.number().int().min(-120).max(120).optional(),
@@ -206,12 +313,52 @@ const netProfileJsonSchema = z.object({
   perJobDeductions: z.record(z.string(), jobDeductionJsonSchema),
 });
 
+const safeAuditIdSchema = z
+  .string()
+  .min(1)
+  .max(160)
+  .refine(
+    (s) => s === s.trim() && !FORBIDDEN_PROTO_KEYS.has(s),
+    'Invalid or reserved audit identifier'
+  );
+
+const historicalEstimateJsonSchema = z.object({
+  id: safeAuditIdSchema,
+  employerGroupId: safeIdSchema,
+  periodStart: ymdSchema,
+  periodEnd: ymdSchema,
+  shiftIDs: z.array(safeIdSchema).max(5000).refine(
+    (ids) => new Set(ids).size === ids.length,
+    'Duplicate shiftID in historicalEstimate'
+  ),
+  amountCents: z.number().int(),
+  origin: z.string().min(1).max(200),
+  ruleVersion: z.string().min(1).max(200),
+}).refine((e) => e.periodStart <= e.periodEnd, 'periodStart must be <= periodEnd');
+
+const payCorrectionJsonSchema = z.object({
+  id: safeAuditIdSchema,
+  employerGroupId: safeIdSchema,
+  periodStart: ymdSchema,
+  periodEnd: ymdSchema,
+  shiftIDs: z.array(safeIdSchema).max(5000).refine(
+    (ids) => new Set(ids).size === ids.length,
+    'Duplicate shiftID in correction'
+  ),
+  oldCents: z.number().int(),
+  newCents: z.number().int(),
+  reason: z.string().min(1).max(500),
+  origin: z.string().min(1).max(200),
+  oldRuleVersion: z.string().min(1).max(200),
+  newRuleVersion: z.string().min(1).max(200),
+}).refine((c) => c.periodStart <= c.periodEnd, 'periodStart must be <= periodEnd');
+
 export const appStateJsonSchema = z
   .object({
     schemaVersion: z.union([z.literal(1), z.literal(2)]),
-    format: z.literal('lotuspay-web').optional(),
-    corrections: z.never().optional(),
-    historicalEstimates: z.never().optional(),
+    format: z.string().optional(),
+    corrections: z.array(payCorrectionJsonSchema).max(5000).optional(),
+    historicalEstimates: z.array(historicalEstimateJsonSchema).max(5000).optional(),
     revision: z.number().int().min(0).optional(),
     exportedAt: z.string().optional(),
     theme: z.enum(['lotus-dawn', 'lavender-lotus', 'jade-pond', 'moonlit-lotus']),
@@ -223,8 +370,27 @@ export const appStateJsonSchema = z
     isDemoData: z.boolean(),
   })
   .superRefine((val, ctx) => {
-    if (val.schemaVersion === 2 && val.format !== 'lotuspay-web') {
-      ctx.addIssue({ code: 'custom', message: 'Open this native backup in the iPhone app.' });
+    const isNativeV2 = val.schemaVersion === 2 && val.format === 'lotuspay-native';
+    const isWebV2 = val.schemaVersion === 2 && val.format === 'lotuspay-web';
+    if (val.schemaVersion === 2 && !isWebV2 && !isNativeV2) {
+      ctx.addIssue({ code: 'custom', message: NATIVE_BACKUP_MSG });
+    }
+    if (val.schemaVersion === 1) {
+      if (val.format !== undefined || val.corrections !== undefined || val.historicalEstimates !== undefined) {
+        ctx.addIssue({ code: 'custom', message: NATIVE_BACKUP_MSG });
+      }
+    }
+    if (isWebV2 && (val.corrections !== undefined || val.historicalEstimates !== undefined)) {
+      ctx.addIssue({ code: 'custom', message: NATIVE_BACKUP_MSG });
+    }
+    if (val.corrections && new Set(val.corrections.map((c) => c.id)).size !== val.corrections.length) {
+      ctx.addIssue({ code: 'custom', message: 'Duplicate correction id', path: ['corrections'] });
+    }
+    if (
+      val.historicalEstimates &&
+      new Set(val.historicalEstimates.map((h) => h.id)).size !== val.historicalEstimates.length
+    ) {
+      ctx.addIssue({ code: 'custom', message: 'Duplicate historicalEstimate id', path: ['historicalEstimates'] });
     }
     const jobIds = new Set<string>();
     for (let i = 0; i < val.jobs.length; i++) {
@@ -268,10 +434,47 @@ export const appStateJsonSchema = z
     const shiftIds = new Set<string>();
     for (let i = 0; i < val.shifts.length; i++) {
       const s = val.shifts[i]!;
-      if (s.timedBreaks) {
-        const timingError = val.schemaVersion === 1 ? 'Timed breaks require a version 2 backup.' :
-          validateTimedBreaks(s);
-        if (timingError) ctx.addIssue({ code: 'custom', message: timingError, path: ['shifts', i, 'timedBreaks'] });
+      let tzDelta = 0;
+      if (s.timeZoneID !== undefined || s.startFold !== undefined || s.endFold !== undefined) {
+        if (!isNativeV2 || s.startFold !== undefined || s.endFold !== undefined || s.dstAdjustmentMinutes !== undefined) {
+          ctx.addIssue({ code: 'custom', message: NATIVE_BACKUP_MSG, path: ['shifts', i] });
+        } else if (s.timeZoneID !== undefined) {
+          const resolved = resolveZonedDstDelta(s.date, s.startTime, s.endTime, s.timeZoneID);
+          if (resolved === null) {
+            ctx.addIssue({ code: 'custom', message: NATIVE_BACKUP_MSG, path: ['shifts', i, 'timeZoneID'] });
+          } else {
+            tzDelta = resolved;
+          }
+        }
+      }
+      const effectiveDst = s.dstAdjustmentMinutes ?? (tzDelta !== 0 ? tzDelta : undefined);
+      const elapsed = Math.max(0, computeWallElapsedMinutes(s.startTime, s.endTime) + (effectiveDst ?? 0));
+      if (s.unpaidBreakMinutes > elapsed) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Unpaid break exceeds shift duration.',
+          path: ['shifts', i, 'unpaidBreakMinutes'],
+        });
+      }
+      if (s.timedBreaks !== undefined) {
+        if (val.schemaVersion === 1) {
+          ctx.addIssue({
+            code: 'custom',
+            message: 'Timed breaks require a version 2 backup.',
+            path: ['shifts', i, 'timedBreaks'],
+          });
+        } else if (s.timedBreaks.length > 0) {
+          const timingError = validateTimedBreaks({ ...s, dstAdjustmentMinutes: effectiveDst });
+          if (timingError) {
+            ctx.addIssue({ code: 'custom', message: timingError, path: ['shifts', i, 'timedBreaks'] });
+          }
+        } else if (s.unpaidBreakMinutes > 0) {
+          ctx.addIssue({
+            code: 'custom',
+            message: 'Timed breaks must add up to the total unpaid break minutes.',
+            path: ['shifts', i, 'timedBreaks'],
+          });
+        }
       }
       if (shiftIds.has(s.id)) {
         ctx.addIssue({
@@ -308,6 +511,24 @@ export const appStateJsonSchema = z
           path: ['paychecks', i, 'jobId'],
         });
       }
+      if (p.periodStart > p.periodEnd) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `Paycheck "${p.id}" has periodStart after periodEnd`,
+          path: ['paychecks', i, 'periodEnd'],
+        });
+      }
+    }
+
+    for (const dedJobId of Object.keys(val.netProfile.perJobDeductions)) {
+      if (FORBIDDEN_PROTO_KEYS.has(dedJobId)) continue;
+      if (!jobIds.has(dedJobId)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `Deduction references unknown jobId "${dedJobId}"`,
+          path: ['netProfile', 'perJobDeductions', dedJobId],
+        });
+      }
     }
   });
 
@@ -323,8 +544,9 @@ export function serializeAppState(state: AppStateData): SerializedAppState {
   const perJobDeductions: SerializedAppState['netProfile']['perJobDeductions'] = Object.create(
     null
   ) as SerializedAppState['netProfile']['perJobDeductions'];
+  const validJobIds = new Set(state.jobs.map((j) => j.id));
   for (const [jobId, ded] of Object.entries(state.netProfile.perJobDeductions)) {
-    if (FORBIDDEN_PROTO_KEYS.has(jobId) || jobId.length > 80) continue;
+    if (FORBIDDEN_PROTO_KEYS.has(jobId) || jobId.length > 80 || !validJobIds.has(jobId)) continue;
     perJobDeductions[jobId] = {
       preTaxRetirementBps: ded.preTaxRetirementBps,
       preTaxFixedPerPeriod: centsToPlainDecimal(ded.preTaxFixedPerPeriodCents),
@@ -332,10 +554,29 @@ export function serializeAppState(state: AppStateData): SerializedAppState {
     };
   }
 
+  const cleanShifts: Shift[] = state.shifts.map((s) => {
+    if (s.timedBreaks && s.timedBreaks.length === 0) {
+      const { timedBreaks: _empty, ...rest } = s;
+      return rest;
+    }
+    return s;
+  });
+  const hasNativeAudit =
+    (state.corrections !== undefined && state.corrections.length > 0) ||
+    (state.historicalEstimates !== undefined && state.historicalEstimates.length > 0);
+  const hasTimedBreaks = cleanShifts.some((s) => s.timedBreaks && s.timedBreaks.length > 0);
+
   return {
-    ...(state.shifts.some(s => s.timedBreaks?.length)
-      ? { schemaVersion: 2 as const, format: 'lotuspay-web' as const }
-      : { schemaVersion: 1 as const }),
+    ...(hasNativeAudit
+      ? {
+          schemaVersion: 2 as const,
+          format: 'lotuspay-native',
+          ...(state.corrections?.length ? { corrections: state.corrections } : {}),
+          ...(state.historicalEstimates?.length ? { historicalEstimates: state.historicalEstimates } : {}),
+        }
+      : hasTimedBreaks
+        ? { schemaVersion: 2 as const, format: 'lotuspay-web' }
+        : { schemaVersion: 1 as const }),
     revision: state.revision ?? 0,
     exportedAt: new Date().toISOString(),
     theme: state.theme,
@@ -386,7 +627,7 @@ export function serializeAppState(state: AppStateData): SerializedAppState {
         sourceNote: r.sourceNote,
       })),
     })),
-    shifts: state.shifts,
+    shifts: cleanShifts,
     paychecks: state.paychecks.map((p) => ({
       id: p.id,
       jobId: p.jobId,
@@ -410,7 +651,14 @@ export function serializeAppState(state: AppStateData): SerializedAppState {
 }
 
 export function deserializeAppState(rawUnknown: unknown): AppStateData {
-  const parsed = appStateJsonSchema.parse(rawUnknown);
+  const result = appStateJsonSchema.safeParse(rawUnknown);
+  if (!result.success) {
+    if (result.error.issues.some((iss) => iss.message === NATIVE_BACKUP_MSG)) {
+      throw new RangeError(NATIVE_BACKUP_MSG);
+    }
+    throw result.error;
+  }
+  const parsed = result.data;
   if (parsed.schemaVersion === 2) {
     // V1 historically ignored extra fields. A richer backup must never silently shed its data.
     const rejectExtraFields = (input: unknown, supported: unknown): void => {
@@ -498,14 +746,35 @@ export function deserializeAppState(rawUnknown: unknown): AppStateData {
     };
   }
 
-  return {
+  const shifts: Shift[] = parsed.shifts.map((s) => {
+    const tzDelta = s.timeZoneID !== undefined
+      ? (resolveZonedDstDelta(s.date, s.startTime, s.endTime, s.timeZoneID) ?? 0)
+      : 0;
+    const dstAdj = s.dstAdjustmentMinutes ?? (tzDelta !== 0 ? tzDelta : undefined);
+    const shift: Shift = {
+      id: s.id,
+      jobId: s.jobId,
+      date: s.date,
+      startTime: s.startTime,
+      endTime: s.endTime,
+      unpaidBreakMinutes: s.unpaidBreakMinutes,
+      tags: s.tags,
+      status: s.status,
+    };
+    if (s.timedBreaks && s.timedBreaks.length > 0) shift.timedBreaks = s.timedBreaks;
+    if (dstAdj !== undefined) shift.dstAdjustmentMinutes = dstAdj;
+    if (s.notes !== undefined) shift.notes = s.notes;
+    return shift;
+  });
+
+  const restored: AppStateData = {
     schemaVersion: parsed.schemaVersion,
     revision: parsed.revision ?? 0,
     theme: parsed.theme,
     defaultState: parsed.defaultState.toUpperCase(),
     isDemoData: parsed.isDemoData,
     jobs,
-    shifts: parsed.shifts,
+    shifts,
     paychecks,
     netProfile: {
       enabled: parsed.netProfile.enabled,
@@ -516,6 +785,13 @@ export function deserializeAppState(rawUnknown: unknown): AppStateData {
       perJobDeductions,
     },
   };
+  if (parsed.corrections && parsed.corrections.length > 0) {
+    restored.corrections = parsed.corrections;
+  }
+  if (parsed.historicalEstimates && parsed.historicalEstimates.length > 0) {
+    restored.historicalEstimates = parsed.historicalEstimates;
+  }
+  return restored;
 }
 
 export function exportAppStateJsonString(state: AppStateData): string {

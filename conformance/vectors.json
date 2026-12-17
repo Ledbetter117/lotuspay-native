@@ -1,0 +1,1505 @@
+{
+  "schemaVersion": 1,
+  "description": "Shared cross-engine TS <-> Swift conformance vectors for LotusPay pay math, reporting, and backup wire contracts.",
+  "engineVectors": [
+    {
+      "id": "ca_556_exempt_exact_boundary",
+      "finding": "LP-03-control",
+      "from": "2026-11-16",
+      "through": "2026-11-22",
+      "jobs": [
+        {
+          "id": "job-1",
+          "name": "CA RN",
+          "employer": "Pacific Health",
+          "employerGroupId": "emp-1",
+          "facility": "Main",
+          "role": "RN",
+          "employmentType": "FT",
+          "colorSwatchId": "petal-rose",
+          "colorHex": "#C82D75",
+          "state": "CA",
+          "rateHistory": [{ "effectiveDate": "2026-01-01", "baseRate": "40.00" }],
+          "payPeriodCadence": "weekly",
+          "payPeriodAnchorDate": "2026-01-05",
+          "paydayOffsetDays": 5,
+          "workweekStartDay": 1,
+          "overtimePolicy": "california_daily",
+          "breakWindowPolicy": "non_window_first",
+          "payRules": []
+        }
+      ],
+      "shifts": [
+        { "id": "ex-1", "jobId": "job-1", "date": "2026-11-16", "startTime": "08:00", "endTime": "14:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "ex-2", "jobId": "job-1", "date": "2026-11-17", "startTime": "08:00", "endTime": "12:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "ex-3", "jobId": "job-1", "date": "2026-11-18", "startTime": "08:00", "endTime": "12:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "ex-4", "jobId": "job-1", "date": "2026-11-19", "startTime": "08:00", "endTime": "12:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "ex-5", "jobId": "job-1", "date": "2026-11-20", "startTime": "08:00", "endTime": "12:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "ex-6", "jobId": "job-1", "date": "2026-11-21", "startTime": "08:00", "endTime": "12:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "ex-7", "jobId": "job-1", "date": "2026-11-22", "startTime": "08:00", "endTime": "12:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" }
+      ],
+      "expected": {
+        "grossCents": 120000,
+        "isComplete": true,
+        "perJobCents": { "job-1": 120000 }
+      }
+    },
+    {
+      "id": "ca_556_nonexempt_day6_to_7_untimed_break",
+      "finding": "LP-03",
+      "from": "2026-11-16",
+      "through": "2026-11-22",
+      "jobs": [
+        {
+          "id": "job-1",
+          "name": "CA RN",
+          "employer": "Pacific Health",
+          "employerGroupId": "emp-1",
+          "facility": "Main",
+          "role": "RN",
+          "employmentType": "FT",
+          "colorSwatchId": "petal-rose",
+          "colorHex": "#C82D75",
+          "state": "CA",
+          "rateHistory": [{ "effectiveDate": "2026-01-01", "baseRate": "40.00" }],
+          "payPeriodCadence": "weekly",
+          "payPeriodAnchorDate": "2026-01-05",
+          "paydayOffsetDays": 5,
+          "workweekStartDay": 1,
+          "overtimePolicy": "california_daily",
+          "breakWindowPolicy": "non_window_first",
+          "payRules": []
+        }
+      ],
+      "shifts": [
+        { "id": "b-1", "jobId": "job-1", "date": "2026-11-16", "startTime": "08:00", "endTime": "15:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "b-2", "jobId": "job-1", "date": "2026-11-17", "startTime": "08:00", "endTime": "11:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "b-3", "jobId": "job-1", "date": "2026-11-18", "startTime": "08:00", "endTime": "11:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "b-4", "jobId": "job-1", "date": "2026-11-19", "startTime": "08:00", "endTime": "11:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "b-5", "jobId": "job-1", "date": "2026-11-20", "startTime": "08:00", "endTime": "11:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "b-6-cross", "jobId": "job-1", "date": "2026-11-21", "startTime": "21:00", "endTime": "04:00", "unpaidBreakMinutes": 30, "tags": [], "status": "worked" }
+      ],
+      "expected": {
+        "grossCents": 102000,
+        "isComplete": false,
+        "perJobCents": { "job-1": 102000 },
+        "issueKind": "break"
+      }
+    },
+    {
+      "id": "ca_556_days_1_to_6_subcase_a_maxday_toggle",
+      "finding": "RED-NEW-01-A",
+      "from": "2026-11-16",
+      "through": "2026-11-22",
+      "jobs": [
+        {
+          "id": "job-1",
+          "name": "CA RN",
+          "employer": "Pacific Health",
+          "employerGroupId": "emp-1",
+          "facility": "Main",
+          "role": "RN",
+          "employmentType": "FT",
+          "colorSwatchId": "petal-rose",
+          "colorHex": "#C82D75",
+          "state": "CA",
+          "rateHistory": [{ "effectiveDate": "2026-01-01", "baseRate": "40.00" }],
+          "payPeriodCadence": "weekly",
+          "payPeriodAnchorDate": "2026-01-05",
+          "paydayOffsetDays": 5,
+          "workweekStartDay": 1,
+          "overtimePolicy": "california_daily",
+          "breakWindowPolicy": "non_window_first",
+          "payRules": []
+        }
+      ],
+      "shifts": [
+        { "id": "d1-cross", "jobId": "job-1", "date": "2026-11-16", "startTime": "17:30", "endTime": "01:30", "unpaidBreakMinutes": 30, "tags": [], "status": "worked" },
+        { "id": "d2", "jobId": "job-1", "date": "2026-11-17", "startTime": "08:00", "endTime": "11:30", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "d3", "jobId": "job-1", "date": "2026-11-18", "startTime": "08:00", "endTime": "11:30", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "d4", "jobId": "job-1", "date": "2026-11-19", "startTime": "08:00", "endTime": "11:30", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "d5", "jobId": "job-1", "date": "2026-11-20", "startTime": "08:00", "endTime": "11:30", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "d6", "jobId": "job-1", "date": "2026-11-21", "startTime": "08:00", "endTime": "10:30", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "d7", "jobId": "job-1", "date": "2026-11-22", "startTime": "08:00", "endTime": "12:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" }
+      ],
+      "expected": {
+        "grossCents": 112000,
+        "isComplete": false,
+        "perJobCents": { "job-1": 112000 },
+        "issueKind": "break"
+      }
+    },
+    {
+      "id": "ca_556_days_1_to_6_subcase_b_zero_day_toggle",
+      "finding": "RED-NEW-01-B",
+      "from": "2026-11-16",
+      "through": "2026-11-22",
+      "jobs": [
+        {
+          "id": "job-1",
+          "name": "CA RN",
+          "employer": "Pacific Health",
+          "employerGroupId": "emp-1",
+          "facility": "Main",
+          "role": "RN",
+          "employmentType": "FT",
+          "colorSwatchId": "petal-rose",
+          "colorHex": "#C82D75",
+          "state": "CA",
+          "rateHistory": [{ "effectiveDate": "2026-01-01", "baseRate": "40.00" }],
+          "payPeriodCadence": "weekly",
+          "payPeriodAnchorDate": "2026-01-05",
+          "paydayOffsetDays": 5,
+          "workweekStartDay": 1,
+          "overtimePolicy": "california_daily",
+          "breakWindowPolicy": "non_window_first",
+          "payRules": []
+        }
+      ],
+      "shifts": [
+        { "id": "m1", "jobId": "job-1", "date": "2026-11-16", "startTime": "23:30", "endTime": "05:30", "unpaidBreakMinutes": 30, "tags": [], "status": "worked" },
+        { "id": "m3", "jobId": "job-1", "date": "2026-11-18", "startTime": "08:00", "endTime": "14:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "m4", "jobId": "job-1", "date": "2026-11-19", "startTime": "08:00", "endTime": "14:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "m5", "jobId": "job-1", "date": "2026-11-20", "startTime": "08:00", "endTime": "14:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "m6", "jobId": "job-1", "date": "2026-11-21", "startTime": "08:00", "endTime": "14:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "m7", "jobId": "job-1", "date": "2026-11-22", "startTime": "08:00", "endTime": "14:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" }
+      ],
+      "expected": {
+        "grossCents": 142000,
+        "isComplete": false,
+        "perJobCents": { "job-1": 142000 },
+        "issueKind": "break"
+      }
+    },
+    {
+      "id": "fri_overnight_proportional_night_weekend",
+      "finding": "RED-NEW-04",
+      "from": "2026-11-16",
+      "through": "2026-11-22",
+      "jobs": [
+        {
+          "id": "job-1",
+          "name": "Proportional RN",
+          "employer": "Test Hospital",
+          "employerGroupId": "emp-1",
+          "facility": "ICU",
+          "role": "RN",
+          "employmentType": "FT",
+          "colorSwatchId": "petal-rose",
+          "colorHex": "#C82D75",
+          "state": "IA",
+          "rateHistory": [{ "effectiveDate": "2026-01-01", "baseRate": "40.00" }],
+          "payPeriodCadence": "weekly",
+          "payPeriodAnchorDate": "2026-01-05",
+          "paydayOffsetDays": 5,
+          "workweekStartDay": 1,
+          "overtimePolicy": "flsa_40",
+          "breakWindowPolicy": "proportional",
+          "payRules": [
+            {
+              "id": "night",
+              "name": "Night",
+              "kind": "time_window",
+              "ratePerHour": "5.00",
+              "windowStartMin": 1140,
+              "windowEndMin": 420,
+              "windowMode": "exact_overlap",
+              "stacking": "stack",
+              "includeInRegularRate": true
+            },
+            {
+              "id": "weekend",
+              "name": "Weekend",
+              "kind": "time_window",
+              "ratePerHour": "4.00",
+              "daysOfWeek": [0, 6],
+              "windowStartMin": 0,
+              "windowEndMin": 1440,
+              "windowMode": "exact_overlap",
+              "stacking": "stack",
+              "includeInRegularRate": true
+            }
+          ]
+        }
+      ],
+      "shifts": [
+        { "id": "fri-prop", "jobId": "job-1", "date": "2026-11-20", "startTime": "19:00", "endTime": "07:00", "unpaidBreakMinutes": 30, "tags": [], "status": "worked" }
+      ],
+      "expected": {
+        "grossCents": 54430,
+        "isComplete": true,
+        "perJobCents": { "job-1": 54430 }
+      }
+    },
+    {
+      "id": "healthcare_8_80_pool_diff_workweek_start",
+      "finding": "LP-02",
+      "from": "2026-11-16",
+      "through": "2026-11-29",
+      "jobs": [
+        {
+          "id": "j-880-a",
+          "name": "ICU 8/80",
+          "employer": "Test Hospital",
+          "employerGroupId": "grp-hosp",
+          "facility": "ICU",
+          "role": "RN",
+          "employmentType": "FT",
+          "colorSwatchId": "petal-rose",
+          "colorHex": "#C82D75",
+          "state": "IA",
+          "rateHistory": [{ "effectiveDate": "2026-01-01", "baseRate": "40.00" }],
+          "payPeriodCadence": "biweekly",
+          "payPeriodAnchorDate": "2026-11-16",
+          "paydayOffsetDays": 5,
+          "workweekStartDay": 1,
+          "overtimePolicy": "healthcare_8_80",
+          "breakWindowPolicy": "non_window_first",
+          "payRules": [
+            {
+              "id": "n-a",
+              "name": "Night",
+              "kind": "time_window",
+              "ratePerHour": "5.00",
+              "windowStartMin": 1140,
+              "windowEndMin": 420,
+              "windowMode": "exact_overlap",
+              "stacking": "stack",
+              "includeInRegularRate": true
+            }
+          ]
+        },
+        {
+          "id": "j-880-b",
+          "name": "ED 8/80",
+          "employer": "Test Hospital",
+          "employerGroupId": "grp-hosp",
+          "facility": "ED",
+          "role": "RN",
+          "employmentType": "FT",
+          "colorSwatchId": "pond-jade",
+          "colorHex": "#0F766E",
+          "state": "IA",
+          "rateHistory": [{ "effectiveDate": "2026-01-01", "baseRate": "52.00" }],
+          "payPeriodCadence": "biweekly",
+          "payPeriodAnchorDate": "2026-11-16",
+          "paydayOffsetDays": 5,
+          "workweekStartDay": 0,
+          "overtimePolicy": "healthcare_8_80",
+          "breakWindowPolicy": "non_window_first",
+          "payRules": []
+        }
+      ],
+      "shifts": [
+        { "id": "a-0", "jobId": "j-880-a", "date": "2026-11-16", "startTime": "07:00", "endTime": "15:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "a-1", "jobId": "j-880-a", "date": "2026-11-17", "startTime": "07:00", "endTime": "15:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "a-2", "jobId": "j-880-a", "date": "2026-11-18", "startTime": "07:00", "endTime": "15:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "a-3", "jobId": "j-880-a", "date": "2026-11-19", "startTime": "07:00", "endTime": "15:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "a-4", "jobId": "j-880-a", "date": "2026-11-20", "startTime": "07:00", "endTime": "15:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "a-5", "jobId": "j-880-a", "date": "2026-11-21", "startTime": "07:00", "endTime": "15:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "a-6", "jobId": "j-880-a", "date": "2026-11-22", "startTime": "07:00", "endTime": "15:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "a-7", "jobId": "j-880-a", "date": "2026-11-23", "startTime": "07:00", "endTime": "15:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "a-8", "jobId": "j-880-a", "date": "2026-11-24", "startTime": "07:00", "endTime": "15:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "a-9", "jobId": "j-880-a", "date": "2026-11-25", "startTime": "07:00", "endTime": "15:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "b-1", "jobId": "j-880-b", "date": "2026-11-26", "startTime": "07:00", "endTime": "17:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" }
+      ],
+      "expected": {
+        "grossCents": 392667,
+        "isComplete": true,
+        "perJobCents": { "j-880-a": 320000, "j-880-b": 72667 }
+      }
+    },
+    {
+      "id": "none_pool_diff_workweek_start",
+      "finding": "LP-02",
+      "from": "2026-11-16",
+      "through": "2026-11-22",
+      "jobs": [
+        {
+          "id": "n1",
+          "name": "None A",
+          "employer": "Clinic",
+          "employerGroupId": "grp-none",
+          "facility": "Main",
+          "role": "RN",
+          "employmentType": "PRN",
+          "colorSwatchId": "petal-rose",
+          "colorHex": "#C82D75",
+          "state": "IA",
+          "rateHistory": [{ "effectiveDate": "2026-01-01", "baseRate": "40.00" }],
+          "payPeriodCadence": "weekly",
+          "payPeriodAnchorDate": "2026-01-05",
+          "paydayOffsetDays": 5,
+          "workweekStartDay": 1,
+          "overtimePolicy": "none",
+          "breakWindowPolicy": "non_window_first",
+          "payRules": []
+        },
+        {
+          "id": "n2",
+          "name": "None B",
+          "employer": "Clinic",
+          "employerGroupId": "grp-none",
+          "facility": "North",
+          "role": "RN",
+          "employmentType": "PRN",
+          "colorSwatchId": "pond-jade",
+          "colorHex": "#0F766E",
+          "state": "IA",
+          "rateHistory": [{ "effectiveDate": "2026-01-01", "baseRate": "40.00" }],
+          "payPeriodCadence": "weekly",
+          "payPeriodAnchorDate": "2026-01-05",
+          "paydayOffsetDays": 5,
+          "workweekStartDay": 0,
+          "overtimePolicy": "none",
+          "breakWindowPolicy": "non_window_first",
+          "payRules": []
+        }
+      ],
+      "shifts": [
+        { "id": "ns1", "jobId": "n1", "date": "2026-11-16", "startTime": "07:00", "endTime": "19:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "ns2", "jobId": "n2", "date": "2026-11-17", "startTime": "07:00", "endTime": "19:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" }
+      ],
+      "expected": {
+        "grossCents": 96000,
+        "isComplete": true,
+        "perJobCents": { "n1": 48000, "n2": 48000 }
+      }
+    },
+    {
+      "id": "flsa_cross_week_invariant_ot",
+      "finding": "LP-17",
+      "from": "2026-11-16",
+      "through": "2026-11-29",
+      "jobs": [
+        {
+          "id": "job-1",
+          "name": "Test RN",
+          "employer": "Test Hospital",
+          "employerGroupId": "emp-1",
+          "facility": "Main",
+          "role": "RN",
+          "employmentType": "FT",
+          "colorSwatchId": "petal-rose",
+          "colorHex": "#C82D75",
+          "state": "IA",
+          "rateHistory": [{ "effectiveDate": "2026-01-01", "baseRate": "40.00" }],
+          "payPeriodCadence": "weekly",
+          "payPeriodAnchorDate": "2026-01-05",
+          "paydayOffsetDays": 5,
+          "workweekStartDay": 1,
+          "overtimePolicy": "flsa_40",
+          "breakWindowPolicy": "non_window_first",
+          "payRules": []
+        }
+      ],
+      "shifts": [
+        { "id": "w1-1", "jobId": "job-1", "date": "2026-11-16", "startTime": "07:00", "endTime": "19:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "w1-2", "jobId": "job-1", "date": "2026-11-17", "startTime": "07:00", "endTime": "19:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "w1-3", "jobId": "job-1", "date": "2026-11-18", "startTime": "07:00", "endTime": "19:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "w1-sun-cross", "jobId": "job-1", "date": "2026-11-22", "startTime": "19:00", "endTime": "07:00", "unpaidBreakMinutes": 30, "tags": [], "status": "worked" },
+        { "id": "w2-1", "jobId": "job-1", "date": "2026-11-24", "startTime": "07:00", "endTime": "19:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "w2-2", "jobId": "job-1", "date": "2026-11-25", "startTime": "07:00", "endTime": "19:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "w2-3", "jobId": "job-1", "date": "2026-11-26", "startTime": "07:00", "endTime": "19:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" }
+      ],
+      "expected": {
+        "grossCents": 341000,
+        "isComplete": true,
+        "perJobCents": { "job-1": 341000 }
+      }
+    },
+    {
+      "id": "overnight_partial_tag_view_boundary",
+      "finding": "LP-18",
+      "from": "2026-11-01",
+      "through": "2026-11-30",
+      "jobs": [
+        {
+          "id": "job-1",
+          "name": "Test RN",
+          "employer": "Test Hospital",
+          "employerGroupId": "emp-1",
+          "facility": "Main",
+          "role": "RN",
+          "employmentType": "FT",
+          "colorSwatchId": "petal-rose",
+          "colorHex": "#C82D75",
+          "state": "IA",
+          "rateHistory": [{ "effectiveDate": "2026-01-01", "baseRate": "40.00" }],
+          "payPeriodCadence": "weekly",
+          "payPeriodAnchorDate": "2026-01-05",
+          "paydayOffsetDays": 5,
+          "workweekStartDay": 1,
+          "overtimePolicy": "flsa_40",
+          "breakWindowPolicy": "non_window_first",
+          "payRules": [
+            {
+              "id": "chg",
+              "name": "Charge",
+              "kind": "tag_hourly",
+              "tagKey": "charge",
+              "ratePerHour": "3.00",
+              "stacking": "stack",
+              "includeInRegularRate": true
+            }
+          ]
+        }
+      ],
+      "shifts": [
+        {
+          "id": "pt1",
+          "jobId": "job-1",
+          "date": "2026-11-30",
+          "startTime": "19:00",
+          "endTime": "07:00",
+          "unpaidBreakMinutes": 0,
+          "tags": [{ "tagKey": "charge", "label": "Charge", "minutes": 240 }],
+          "status": "worked"
+        }
+      ],
+      "expected": {
+        "grossCents": 20000,
+        "isComplete": false,
+        "perJobCents": { "job-1": 20000 },
+        "issueKind": "tag"
+      }
+    },
+    {
+      "id": "overnight_partial_tag_multiplier_rate_change",
+      "finding": "LP-18",
+      "from": "2026-11-16",
+      "through": "2026-11-17",
+      "jobs": [
+        {
+          "id": "job-1",
+          "name": "Test RN",
+          "employer": "Test Hospital",
+          "employerGroupId": "emp-1",
+          "facility": "Main",
+          "role": "RN",
+          "employmentType": "FT",
+          "colorSwatchId": "petal-rose",
+          "colorHex": "#C82D75",
+          "state": "IA",
+          "rateHistory": [
+            { "effectiveDate": "2026-11-01", "baseRate": "40.00" },
+            { "effectiveDate": "2026-11-17", "baseRate": "60.00" }
+          ],
+          "payPeriodCadence": "weekly",
+          "payPeriodAnchorDate": "2026-01-05",
+          "paydayOffsetDays": 5,
+          "workweekStartDay": 1,
+          "overtimePolicy": "flsa_40",
+          "breakWindowPolicy": "non_window_first",
+          "payRules": [
+            {
+              "id": "cb",
+              "name": "Call-back",
+              "kind": "tag_multiplier",
+              "tagKey": "callback",
+              "multiplier": "1.50",
+              "stacking": "stack",
+              "includeInRegularRate": true
+            }
+          ]
+        }
+      ],
+      "shifts": [
+        {
+          "id": "ptm1",
+          "jobId": "job-1",
+          "date": "2026-11-16",
+          "startTime": "19:00",
+          "endTime": "07:00",
+          "unpaidBreakMinutes": 0,
+          "tags": [{ "tagKey": "callback", "label": "Call-back", "minutes": 240 }],
+          "status": "worked"
+        }
+      ],
+      "expected": {
+        "grossCents": 62000,
+        "isComplete": false,
+        "perJobCents": { "job-1": 62000 },
+        "issueKind": "tag"
+      }
+    },
+    {
+      "id": "time_window_multiplier_1_00",
+      "finding": "LP-14",
+      "from": "2026-11-16",
+      "through": "2026-11-17",
+      "jobs": [
+        {
+          "id": "job-1",
+          "name": "Test RN",
+          "employer": "Test Hospital",
+          "employerGroupId": "emp-1",
+          "facility": "Main",
+          "role": "RN",
+          "employmentType": "FT",
+          "colorSwatchId": "petal-rose",
+          "colorHex": "#C82D75",
+          "state": "IA",
+          "rateHistory": [{ "effectiveDate": "2026-01-01", "baseRate": "40.00" }],
+          "payPeriodCadence": "weekly",
+          "payPeriodAnchorDate": "2026-01-05",
+          "paydayOffsetDays": 5,
+          "workweekStartDay": 1,
+          "overtimePolicy": "flsa_40",
+          "breakWindowPolicy": "non_window_first",
+          "payRules": [
+            {
+              "id": "m1",
+              "name": "Night 1.0x",
+              "kind": "time_window",
+              "multiplier": "1.00",
+              "windowStartMin": 1140,
+              "windowEndMin": 420,
+              "windowMode": "exact_overlap",
+              "stacking": "stack",
+              "includeInRegularRate": true
+            }
+          ]
+        }
+      ],
+      "shifts": [
+        { "id": "m1s", "jobId": "job-1", "date": "2026-11-16", "startTime": "19:00", "endTime": "07:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" }
+      ],
+      "expected": {
+        "grossCents": 48000,
+        "isComplete": true,
+        "perJobCents": { "job-1": 48000 }
+      }
+    },
+    {
+      "id": "shift_before_earliest_rate_history",
+      "finding": "LP-20",
+      "from": "2026-05-11",
+      "through": "2026-05-17",
+      "jobs": [
+        {
+          "id": "job-1",
+          "name": "Test RN",
+          "employer": "Test Hospital",
+          "employerGroupId": "emp-1",
+          "facility": "Main",
+          "role": "RN",
+          "employmentType": "FT",
+          "colorSwatchId": "petal-rose",
+          "colorHex": "#C82D75",
+          "state": "IA",
+          "rateHistory": [{ "effectiveDate": "2026-06-01", "baseRate": "45.00" }],
+          "payPeriodCadence": "weekly",
+          "payPeriodAnchorDate": "2026-01-05",
+          "paydayOffsetDays": 5,
+          "workweekStartDay": 1,
+          "overtimePolicy": "flsa_40",
+          "breakWindowPolicy": "non_window_first",
+          "payRules": []
+        }
+      ],
+      "shifts": [
+        { "id": "pre1", "jobId": "job-1", "date": "2026-05-15", "startTime": "07:00", "endTime": "19:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" }
+      ],
+      "expected": {
+        "grossCents": 0,
+        "isComplete": false,
+        "perJobCents": {}
+      }
+    },
+    {
+      "id": "non_window_first_equal_rate_diff_reg_rate_no_ot",
+      "finding": "LP-24",
+      "from": "2026-11-16",
+      "through": "2026-11-16",
+      "jobs": [
+        {
+          "id": "job-1",
+          "name": "Test RN",
+          "employer": "Test Hospital",
+          "employerGroupId": "emp-1",
+          "facility": "Main",
+          "role": "RN",
+          "employmentType": "FT",
+          "colorSwatchId": "petal-rose",
+          "colorHex": "#C82D75",
+          "state": "IA",
+          "rateHistory": [{ "effectiveDate": "2026-01-01", "baseRate": "40.00" }],
+          "payPeriodCadence": "weekly",
+          "payPeriodAnchorDate": "2026-01-05",
+          "paydayOffsetDays": 5,
+          "workweekStartDay": 1,
+          "overtimePolicy": "flsa_40",
+          "breakWindowPolicy": "non_window_first",
+          "payRules": [
+            {
+              "id": "e1",
+              "name": "Eve Diff (reg)",
+              "kind": "time_window",
+              "ratePerHour": "4.00",
+              "windowStartMin": 900,
+              "windowEndMin": 1140,
+              "windowMode": "exact_overlap",
+              "stacking": "stack",
+              "includeInRegularRate": true
+            },
+            {
+              "id": "n1",
+              "name": "Night Diff (non-reg)",
+              "kind": "time_window",
+              "ratePerHour": "4.00",
+              "windowStartMin": 1140,
+              "windowEndMin": 1380,
+              "windowMode": "exact_overlap",
+              "stacking": "stack",
+              "includeInRegularRate": false
+            }
+          ]
+        }
+      ],
+      "shifts": [
+        { "id": "h219", "jobId": "job-1", "date": "2026-11-16", "startTime": "15:00", "endTime": "23:00", "unpaidBreakMinutes": 30, "tags": [], "status": "worked" }
+      ],
+      "expected": {
+        "grossCents": 33000,
+        "isComplete": true,
+        "perJobCents": { "job-1": 33000 }
+      }
+    },
+    {
+      "id": "non_window_first_equal_rate_diff_reg_rate_with_ot",
+      "finding": "LP-24-OT-control",
+      "from": "2026-11-16",
+      "through": "2026-11-22",
+      "jobs": [
+        {
+          "id": "job-1",
+          "name": "Test RN",
+          "employer": "Test Hospital",
+          "employerGroupId": "emp-1",
+          "facility": "Main",
+          "role": "RN",
+          "employmentType": "FT",
+          "colorSwatchId": "petal-rose",
+          "colorHex": "#C82D75",
+          "state": "IA",
+          "rateHistory": [{ "effectiveDate": "2026-01-01", "baseRate": "40.00" }],
+          "payPeriodCadence": "weekly",
+          "payPeriodAnchorDate": "2026-01-05",
+          "paydayOffsetDays": 5,
+          "workweekStartDay": 1,
+          "overtimePolicy": "flsa_40",
+          "breakWindowPolicy": "non_window_first",
+          "payRules": [
+            {
+              "id": "e1",
+              "name": "Eve Diff (reg)",
+              "kind": "time_window",
+              "ratePerHour": "4.00",
+              "windowStartMin": 900,
+              "windowEndMin": 1140,
+              "windowMode": "exact_overlap",
+              "stacking": "stack",
+              "includeInRegularRate": true
+            },
+            {
+              "id": "n1",
+              "name": "Night Diff (non-reg)",
+              "kind": "time_window",
+              "ratePerHour": "4.00",
+              "windowStartMin": 1140,
+              "windowEndMin": 1380,
+              "windowMode": "exact_overlap",
+              "stacking": "stack",
+              "includeInRegularRate": false
+            }
+          ]
+        }
+      ],
+      "shifts": [
+        { "id": "d1", "jobId": "job-1", "date": "2026-11-16", "startTime": "05:00", "endTime": "15:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "d2", "jobId": "job-1", "date": "2026-11-17", "startTime": "05:00", "endTime": "15:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "d3", "jobId": "job-1", "date": "2026-11-18", "startTime": "05:00", "endTime": "15:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "d4", "jobId": "job-1", "date": "2026-11-19", "startTime": "05:00", "endTime": "15:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "h219-ot", "jobId": "job-1", "date": "2026-11-20", "startTime": "15:00", "endTime": "23:00", "unpaidBreakMinutes": 30, "tags": [], "status": "worked" }
+      ],
+      "expected": {
+        "grossCents": 193000,
+        "isComplete": false,
+        "perJobCents": { "job-1": 193000 },
+        "issueKind": "break"
+      }
+    },
+    {
+      "id": "replace_lower_in_group_whitespace_group",
+      "finding": "LP-26",
+      "from": "2026-11-16",
+      "through": "2026-11-16",
+      "jobs": [
+        {
+          "id": "job-1",
+          "name": "Test RN",
+          "employer": "Test Hospital",
+          "employerGroupId": "emp-1",
+          "facility": "Main",
+          "role": "RN",
+          "employmentType": "FT",
+          "colorSwatchId": "petal-rose",
+          "colorHex": "#C82D75",
+          "state": "IA",
+          "rateHistory": [{ "effectiveDate": "2026-01-01", "baseRate": "40.00" }],
+          "payPeriodCadence": "weekly",
+          "payPeriodAnchorDate": "2026-01-05",
+          "paydayOffsetDays": 5,
+          "workweekStartDay": 1,
+          "overtimePolicy": "flsa_40",
+          "breakWindowPolicy": "non_window_first",
+          "payRules": [
+            {
+              "id": "r1",
+              "name": "Rule Low",
+              "kind": "time_window",
+              "ratePerHour": "3.00",
+              "windowStartMin": 0,
+              "windowEndMin": 1440,
+              "windowMode": "exact_overlap",
+              "stacking": "replace_lower_in_group",
+              "exclusionGroup": "   ",
+              "includeInRegularRate": true
+            },
+            {
+              "id": "r2",
+              "name": "Rule High",
+              "kind": "time_window",
+              "ratePerHour": "5.00",
+              "windowStartMin": 0,
+              "windowEndMin": 1440,
+              "windowMode": "exact_overlap",
+              "stacking": "replace_lower_in_group",
+              "exclusionGroup": " ",
+              "includeInRegularRate": true
+            }
+          ]
+        }
+      ],
+      "shifts": [
+        { "id": "s-1", "jobId": "job-1", "date": "2026-11-16", "startTime": "07:00", "endTime": "19:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" }
+      ],
+      "expected": {
+        "grossCents": 57600,
+        "isComplete": true,
+        "perJobCents": { "job-1": 57600 }
+      }
+    },
+    {
+      "id": "midnight_rate_change_fractional_rounding",
+      "finding": "LP-38",
+      "from": "2026-11-16",
+      "through": "2026-11-17",
+      "jobs": [
+        {
+          "id": "job-1",
+          "name": "Test RN",
+          "employer": "Test Hospital",
+          "employerGroupId": "emp-1",
+          "facility": "Main",
+          "role": "RN",
+          "employmentType": "FT",
+          "colorSwatchId": "petal-rose",
+          "colorHex": "#C82D75",
+          "state": "IA",
+          "rateHistory": [
+            { "effectiveDate": "2026-11-01", "baseRate": "40.00" },
+            { "effectiveDate": "2026-11-17", "baseRate": "43.00" }
+          ],
+          "payPeriodCadence": "weekly",
+          "payPeriodAnchorDate": "2026-01-05",
+          "paydayOffsetDays": 5,
+          "workweekStartDay": 1,
+          "overtimePolicy": "none",
+          "breakWindowPolicy": "non_window_first",
+          "payRules": []
+        }
+      ],
+      "shifts": [
+        { "id": "frac1", "jobId": "job-1", "date": "2026-11-16", "startTime": "23:40", "endTime": "00:20", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" }
+      ],
+      "expected": {
+        "grossCents": 2767,
+        "isComplete": true,
+        "perJobCents": { "job-1": 2767 }
+      }
+    },
+    {
+      "id": "pooled_dst_spring_forward_sort_order",
+      "finding": "LP-39",
+      "from": "2026-03-02",
+      "through": "2026-03-08",
+      "jobs": [
+        {
+          "id": "dst-ja",
+          "name": "DST Job A",
+          "employer": "Test Hospital",
+          "employerGroupId": "grp-dst",
+          "facility": "Main",
+          "role": "RN",
+          "employmentType": "FT",
+          "colorSwatchId": "petal-rose",
+          "colorHex": "#C82D75",
+          "state": "IA",
+          "rateHistory": [{ "effectiveDate": "2026-01-01", "baseRate": "40.00" }],
+          "payPeriodCadence": "weekly",
+          "payPeriodAnchorDate": "2026-01-05",
+          "paydayOffsetDays": 5,
+          "workweekStartDay": 1,
+          "overtimePolicy": "flsa_40",
+          "breakWindowPolicy": "non_window_first",
+          "payRules": []
+        },
+        {
+          "id": "dst-jb",
+          "name": "DST Job B",
+          "employer": "Test Hospital",
+          "employerGroupId": "grp-dst",
+          "facility": "Float",
+          "role": "RN",
+          "employmentType": "PRN",
+          "colorSwatchId": "pond-jade",
+          "colorHex": "#0F766E",
+          "state": "IA",
+          "rateHistory": [{ "effectiveDate": "2026-01-01", "baseRate": "50.00" }],
+          "payPeriodCadence": "weekly",
+          "payPeriodAnchorDate": "2026-01-05",
+          "paydayOffsetDays": 5,
+          "workweekStartDay": 1,
+          "overtimePolicy": "flsa_40",
+          "breakWindowPolicy": "non_window_first",
+          "payRules": []
+        }
+      ],
+      "shifts": [
+        { "id": "base-1", "jobId": "dst-ja", "date": "2026-03-02", "startTime": "07:00", "endTime": "19:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "base-2", "jobId": "dst-ja", "date": "2026-03-03", "startTime": "07:00", "endTime": "19:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "base-3", "jobId": "dst-ja", "date": "2026-03-04", "startTime": "07:00", "endTime": "19:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "sf-a", "jobId": "dst-ja", "date": "2026-03-08", "startTime": "02:00", "endTime": "07:00", "unpaidBreakMinutes": 0, "dstAdjustmentMinutes": -60, "tags": [], "status": "worked" },
+        { "id": "sf-b", "jobId": "dst-jb", "date": "2026-03-08", "startTime": "02:30", "endTime": "06:30", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" }
+      ],
+      "expected": {
+        "grossCents": 188182,
+        "isComplete": true,
+        "perJobCents": { "dst-ja": 168182, "dst-jb": 20000 }
+      }
+    },
+    {
+      "id": "flat_shift_zero_paid_effective_day2",
+      "finding": "LP-40",
+      "from": "2026-11-16",
+      "through": "2026-11-17",
+      "jobs": [
+        {
+          "id": "job-1",
+          "name": "Test RN",
+          "employer": "Test Hospital",
+          "employerGroupId": "emp-1",
+          "facility": "Main",
+          "role": "RN",
+          "employmentType": "FT",
+          "colorSwatchId": "petal-rose",
+          "colorHex": "#C82D75",
+          "state": "IA",
+          "rateHistory": [{ "effectiveDate": "2026-01-01", "baseRate": "40.00" }],
+          "payPeriodCadence": "weekly",
+          "payPeriodAnchorDate": "2026-01-05",
+          "paydayOffsetDays": 5,
+          "workweekStartDay": 1,
+          "overtimePolicy": "none",
+          "breakWindowPolicy": "non_window_first",
+          "payRules": [
+            {
+              "id": "f2",
+              "name": "Day2 Flat",
+              "kind": "flat_shift",
+              "tagKey": "b",
+              "flatAmount": "50.00",
+              "stacking": "stack",
+              "includeInRegularRate": true,
+              "effectiveDate": "2026-11-17"
+            }
+          ]
+        }
+      ],
+      "shifts": [
+        {
+          "id": "f0",
+          "jobId": "job-1",
+          "date": "2026-11-16",
+          "startTime": "23:00",
+          "endTime": "01:00",
+          "unpaidBreakMinutes": 120,
+          "tags": [{ "tagKey": "b", "label": "B" }],
+          "status": "worked"
+        }
+      ],
+      "expected": {
+        "grossCents": 0,
+        "isComplete": true,
+        "perJobCents": {}
+      }
+    }
+  ],
+  "reportVectors": [
+    {
+      "id": "ed_2month_august_paid",
+      "finding": "LP-01",
+      "fixturePath": "tests/te-stress/ed_2month_fixture.json",
+      "basis": "paid",
+      "yearMonth": "2026-08",
+      "onDate": "2026-08-15",
+      "expectedGrossTotal": 1565390,
+      "expectedRows": [
+        { "jobId": "hosp-rural", "gross": 235022, "forecast": 0, "net": 160771 },
+        { "jobId": "hosp-city", "gross": 437840, "forecast": 0, "net": 274468 },
+        { "jobId": "hosp-travel", "gross": 892528, "forecast": 0, "net": null }
+      ]
+    },
+    {
+      "id": "ed_2month_july_earned_net_gate",
+      "finding": "LP-27",
+      "fixturePath": "tests/te-stress/ed_2month_fixture.json",
+      "basis": "earned",
+      "yearMonth": "2026-07",
+      "onDate": "2026-07-15",
+      "expectedGrossTotal": 1497814,
+      "expectedRows": [
+        { "jobId": "hosp-rural", "gross": 582784, "forecast": 0, "net": null },
+        { "jobId": "hosp-city", "gross": 308777, "forecast": 0, "net": 181366 },
+        { "jobId": "hosp-travel", "gross": 606253, "forecast": 0, "net": null }
+      ]
+    },
+    {
+      "id": "scheduled_forecast_dilution",
+      "finding": "LP-25",
+      "basis": "period",
+      "windowStart": "2026-11-16",
+      "windowEnd": "2026-11-22",
+      "onDate": "2026-11-18",
+      "jobs": [
+        {
+          "id": "j-high",
+          "name": "High Diff",
+          "employer": "Test Hospital",
+          "employerGroupId": "grp-fc",
+          "facility": "ICU",
+          "role": "RN",
+          "employmentType": "FT",
+          "colorSwatchId": "petal-rose",
+          "colorHex": "#C82D75",
+          "state": "IA",
+          "rateHistory": [{ "effectiveDate": "2026-01-01", "baseRate": "60.00" }],
+          "payPeriodCadence": "weekly",
+          "payPeriodAnchorDate": "2026-01-05",
+          "paydayOffsetDays": 5,
+          "workweekStartDay": 1,
+          "overtimePolicy": "flsa_40",
+          "breakWindowPolicy": "non_window_first",
+          "payRules": [
+            {
+              "id": "nd",
+              "name": "Night",
+              "kind": "time_window",
+              "ratePerHour": "10.00",
+              "windowStartMin": 1140,
+              "windowEndMin": 420,
+              "windowMode": "exact_overlap",
+              "stacking": "stack",
+              "includeInRegularRate": true
+            }
+          ]
+        },
+        {
+          "id": "j-low",
+          "name": "Low Base",
+          "employer": "Test Hospital",
+          "employerGroupId": "grp-fc",
+          "facility": "Clinic",
+          "role": "RN",
+          "employmentType": "PRN",
+          "colorSwatchId": "pond-jade",
+          "colorHex": "#0F766E",
+          "state": "IA",
+          "rateHistory": [{ "effectiveDate": "2026-01-01", "baseRate": "20.00" }],
+          "payPeriodCadence": "weekly",
+          "payPeriodAnchorDate": "2026-01-05",
+          "paydayOffsetDays": 5,
+          "workweekStartDay": 1,
+          "overtimePolicy": "flsa_40",
+          "breakWindowPolicy": "non_window_first",
+          "payRules": []
+        }
+      ],
+      "shifts": [
+        { "id": "hi-1", "jobId": "j-high", "date": "2026-11-16", "startTime": "19:00", "endTime": "07:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "hi-2", "jobId": "j-high", "date": "2026-11-17", "startTime": "19:00", "endTime": "07:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "hi-3", "jobId": "j-high", "date": "2026-11-18", "startTime": "19:00", "endTime": "07:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "hi-4", "jobId": "j-high", "date": "2026-11-19", "startTime": "19:00", "endTime": "07:00", "unpaidBreakMinutes": 0, "tags": [], "status": "worked" },
+        { "id": "lo-sched", "jobId": "j-low", "date": "2026-11-21", "startTime": "07:00", "endTime": "19:00", "unpaidBreakMinutes": 0, "tags": [], "status": "scheduled" }
+      ],
+      "expectedGrossTotal": 364000,
+      "expectedRows": [
+        { "jobId": "j-high", "gross": 364000, "forecast": -4000, "net": null },
+        { "jobId": "j-low", "gross": 0, "forecast": 60000, "net": null }
+      ]
+    },
+    {
+      "id": "paid_january_1900_offset_5",
+      "finding": "LP-23",
+      "basis": "paid",
+      "yearMonth": "1900-01",
+      "onDate": "1900-01-15",
+      "jobs": [
+        {
+          "id": "j-1900",
+          "name": "Early RN",
+          "employer": "Test Hospital",
+          "employerGroupId": "emp-1900",
+          "facility": "Main",
+          "role": "RN",
+          "employmentType": "FT",
+          "colorSwatchId": "petal-rose",
+          "colorHex": "#C82D75",
+          "state": "IA",
+          "rateHistory": [{ "effectiveDate": "1900-01-01", "baseRate": "40.00" }],
+          "payPeriodCadence": "weekly",
+          "payPeriodAnchorDate": "1900-01-01",
+          "paydayOffsetDays": 5,
+          "workweekStartDay": 1,
+          "overtimePolicy": "flsa_40",
+          "breakWindowPolicy": "non_window_first",
+          "payRules": []
+        }
+      ],
+      "shifts": [],
+      "expectedGrossTotal": 0,
+      "expectedPaydays": ["1900-01-05", "1900-01-12", "1900-01-19", "1900-01-26"],
+      "expectedRows": [
+        { "jobId": "j-1900", "gross": 0, "forecast": 0, "net": null }
+      ]
+    }
+  ],
+  "wireVectors": [
+    {
+      "id": "v2_native_plain_timezone_roundtrip",
+      "finding": "LP-05+RED-NEW-02",
+      "expectTsValid": true,
+      "expectSwiftValid": true,
+      "expectSwiftV1ExportValid": true,
+      "payload": {
+        "schemaVersion": 2,
+        "format": "lotuspay-native",
+        "revision": 1,
+        "exportedAt": "2026-11-16T12:00:00.000Z",
+        "theme": "lotus-dawn",
+        "defaultState": "IA",
+        "isDemoData": false,
+        "jobs": [
+          {
+            "id": "j1",
+            "name": "ICU",
+            "employer": "Hospital",
+            "employerGroupId": "emp1",
+            "facility": "ICU",
+            "role": "RN",
+            "employmentType": "FT",
+            "colorSwatchId": "petal-rose",
+            "colorHex": "#C82D75",
+            "state": "IA",
+            "rateHistory": [{ "effectiveDate": "2026-01-01", "baseRate": "40.00" }],
+            "payPeriodCadence": "weekly",
+            "payPeriodAnchorDate": "2026-01-05",
+            "paydayOffsetDays": 5,
+            "workweekStartDay": 1,
+            "overtimePolicy": "flsa_40",
+            "breakWindowPolicy": "non_window_first",
+            "payRules": []
+          }
+        ],
+        "shifts": [
+          {
+            "id": "s1",
+            "jobId": "j1",
+            "date": "2026-11-16",
+            "startTime": "07:00",
+            "endTime": "19:00",
+            "unpaidBreakMinutes": 0,
+            "timeZoneID": "America/Chicago",
+            "tags": [],
+            "status": "worked"
+          }
+        ],
+        "paychecks": [],
+        "netProfile": {
+          "enabled": false,
+          "filingStatus": "single",
+          "federalWithholdingBps": 1200,
+          "stateWithholdingBps": 380,
+          "includeFica": true,
+          "perJobDeductions": {}
+        },
+        "corrections": [],
+        "historicalEstimates": []
+      }
+    },
+    {
+      "id": "v2_native_with_timed_breaks_and_correction",
+      "finding": "LP-05",
+      "expectTsValid": true,
+      "expectSwiftValid": true,
+      "expectSwiftV1ExportValid": false,
+      "payload": {
+        "schemaVersion": 2,
+        "format": "lotuspay-native",
+        "revision": 2,
+        "theme": "lotus-dawn",
+        "defaultState": "IA",
+        "isDemoData": false,
+        "jobs": [
+          {
+            "id": "j1",
+            "name": "ICU",
+            "employer": "Hospital",
+            "employerGroupId": "emp1",
+            "facility": "ICU",
+            "role": "RN",
+            "employmentType": "FT",
+            "colorSwatchId": "petal-rose",
+            "colorHex": "#C82D75",
+            "state": "IA",
+            "rateHistory": [{ "effectiveDate": "2026-01-01", "baseRate": "40.00" }],
+            "payPeriodCadence": "weekly",
+            "payPeriodAnchorDate": "2026-01-05",
+            "paydayOffsetDays": 5,
+            "workweekStartDay": 1,
+            "overtimePolicy": "flsa_40",
+            "breakWindowPolicy": "non_window_first",
+            "payRules": []
+          }
+        ],
+        "shifts": [
+          {
+            "id": "s1",
+            "jobId": "j1",
+            "date": "2026-11-16",
+            "startTime": "07:00",
+            "endTime": "19:00",
+            "unpaidBreakMinutes": 30,
+            "timedBreaks": [{ "offsetMinutes": 240, "minutes": 30 }],
+            "tags": [],
+            "status": "worked"
+          }
+        ],
+        "paychecks": [],
+        "netProfile": {
+          "enabled": false,
+          "filingStatus": "single",
+          "federalWithholdingBps": 1200,
+          "stateWithholdingBps": 380,
+          "includeFica": true,
+          "perJobDeductions": {}
+        },
+        "corrections": [
+          {
+            "id": "workweek-2026-11-16-emp1",
+            "employerGroupId": "emp1",
+            "periodStart": "2026-11-16",
+            "periodEnd": "2026-11-29",
+            "shiftIDs": ["s1"],
+            "oldCents": 232000,
+            "newCents": 216000,
+            "reason": "Workweek reconstruction",
+            "origin": "reconstructed",
+            "oldRuleVersion": "web-v1",
+            "newRuleVersion": "native-2.0"
+          }
+        ],
+        "historicalEstimates": []
+      }
+    },
+    {
+      "id": "v2_native_start_fold_web_friendly_rejection",
+      "finding": "LP-41",
+      "expectTsValid": false,
+      "expectTsErrorContains": "Open this native backup in the iPhone app.",
+      "expectSwiftValid": true,
+      "expectSwiftV1ExportValid": false,
+      "payload": {
+        "schemaVersion": 2,
+        "format": "lotuspay-native",
+        "revision": 1,
+        "theme": "lotus-dawn",
+        "defaultState": "IA",
+        "isDemoData": false,
+        "jobs": [
+          {
+            "id": "j1",
+            "name": "ICU",
+            "employer": "Hospital",
+            "employerGroupId": "emp1",
+            "facility": "ICU",
+            "role": "RN",
+            "employmentType": "FT",
+            "colorSwatchId": "petal-rose",
+            "colorHex": "#C82D75",
+            "state": "IA",
+            "rateHistory": [{ "effectiveDate": "2026-01-01", "baseRate": "40.00" }],
+            "payPeriodCadence": "weekly",
+            "payPeriodAnchorDate": "2026-01-05",
+            "paydayOffsetDays": 5,
+            "workweekStartDay": 1,
+            "overtimePolicy": "flsa_40",
+            "breakWindowPolicy": "non_window_first",
+            "payRules": []
+          }
+        ],
+        "shifts": [
+          {
+            "id": "fold1",
+            "jobId": "j1",
+            "date": "2026-11-01",
+            "startTime": "01:30",
+            "endTime": "02:30",
+            "unpaidBreakMinutes": 0,
+            "timeZoneID": "America/Chicago",
+            "startFold": 0,
+            "tags": [],
+            "status": "worked"
+          }
+        ],
+        "paychecks": [],
+        "netProfile": {
+          "enabled": false,
+          "filingStatus": "single",
+          "federalWithholdingBps": 1200,
+          "stateWithholdingBps": 380,
+          "includeFica": true,
+          "perJobDeductions": {}
+        },
+        "corrections": [],
+        "historicalEstimates": []
+      }
+    },
+    {
+      "id": "reject_orphan_per_job_deduction",
+      "finding": "LP-21",
+      "expectTsValid": false,
+      "expectSwiftValid": false,
+      "payload": {
+        "schemaVersion": 1,
+        "theme": "lotus-dawn",
+        "defaultState": "IA",
+        "isDemoData": false,
+        "jobs": [
+          {
+            "id": "j1",
+            "name": "ICU",
+            "employer": "Hospital",
+            "employerGroupId": "emp1",
+            "facility": "ICU",
+            "role": "RN",
+            "employmentType": "FT",
+            "colorSwatchId": "petal-rose",
+            "colorHex": "#C82D75",
+            "state": "IA",
+            "rateHistory": [{ "effectiveDate": "2026-01-01", "baseRate": "40.00" }],
+            "payPeriodCadence": "weekly",
+            "payPeriodAnchorDate": "2026-01-05",
+            "paydayOffsetDays": 5,
+            "workweekStartDay": 1,
+            "overtimePolicy": "flsa_40",
+            "breakWindowPolicy": "non_window_first",
+            "payRules": []
+          }
+        ],
+        "shifts": [],
+        "paychecks": [],
+        "netProfile": {
+          "enabled": true,
+          "filingStatus": "single",
+          "federalWithholdingBps": 1200,
+          "stateWithholdingBps": 380,
+          "includeFica": true,
+          "perJobDeductions": {
+            "missing-job": {
+              "preTaxRetirementBps": 500,
+              "preTaxFixedPerPeriod": "50.00",
+              "postTaxFixedPerPeriod": "10.00"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "reject_reversed_paycheck_dates",
+      "finding": "LP-21",
+      "expectTsValid": false,
+      "expectSwiftValid": false,
+      "payload": {
+        "schemaVersion": 1,
+        "theme": "lotus-dawn",
+        "defaultState": "IA",
+        "isDemoData": false,
+        "jobs": [
+          {
+            "id": "j1",
+            "name": "ICU",
+            "employer": "Hospital",
+            "employerGroupId": "emp1",
+            "facility": "ICU",
+            "role": "RN",
+            "employmentType": "FT",
+            "colorSwatchId": "petal-rose",
+            "colorHex": "#C82D75",
+            "state": "IA",
+            "rateHistory": [{ "effectiveDate": "2026-01-01", "baseRate": "40.00" }],
+            "payPeriodCadence": "weekly",
+            "payPeriodAnchorDate": "2026-01-05",
+            "paydayOffsetDays": 5,
+            "workweekStartDay": 1,
+            "overtimePolicy": "flsa_40",
+            "breakWindowPolicy": "non_window_first",
+            "payRules": []
+          }
+        ],
+        "shifts": [],
+        "paychecks": [
+          {
+            "id": "pc1",
+            "jobId": "j1",
+            "periodStart": "2026-11-22",
+            "periodEnd": "2026-11-16",
+            "payday": "2026-11-27",
+            "amountType": "gross",
+            "actualAmount": "1000.00",
+            "createdAt": "2026-11-27T00:00:00Z"
+          }
+        ],
+        "netProfile": {
+          "enabled": false,
+          "filingStatus": "single",
+          "federalWithholdingBps": 1200,
+          "stateWithholdingBps": 380,
+          "includeFica": true,
+          "perJobDeductions": {}
+        }
+      }
+    },
+    {
+      "id": "reject_unpaid_break_gt_elapsed",
+      "finding": "LP-21",
+      "expectTsValid": false,
+      "expectSwiftValid": false,
+      "payload": {
+        "schemaVersion": 1,
+        "theme": "lotus-dawn",
+        "defaultState": "IA",
+        "isDemoData": false,
+        "jobs": [
+          {
+            "id": "j1",
+            "name": "ICU",
+            "employer": "Hospital",
+            "employerGroupId": "emp1",
+            "facility": "ICU",
+            "role": "RN",
+            "employmentType": "FT",
+            "colorSwatchId": "petal-rose",
+            "colorHex": "#C82D75",
+            "state": "IA",
+            "rateHistory": [{ "effectiveDate": "2026-01-01", "baseRate": "40.00" }],
+            "payPeriodCadence": "weekly",
+            "payPeriodAnchorDate": "2026-01-05",
+            "paydayOffsetDays": 5,
+            "workweekStartDay": 1,
+            "overtimePolicy": "flsa_40",
+            "breakWindowPolicy": "non_window_first",
+            "payRules": []
+          }
+        ],
+        "shifts": [
+          {
+            "id": "short1",
+            "jobId": "j1",
+            "date": "2026-11-16",
+            "startTime": "07:00",
+            "endTime": "07:20",
+            "unpaidBreakMinutes": 30,
+            "tags": [],
+            "status": "worked"
+          }
+        ],
+        "paychecks": [],
+        "netProfile": {
+          "enabled": false,
+          "filingStatus": "single",
+          "federalWithholdingBps": 1200,
+          "stateWithholdingBps": 380,
+          "includeFica": true,
+          "perJobDeductions": {}
+        }
+      }
+    },
+    {
+      "id": "reject_half_set_window_start_min",
+      "finding": "LP-21",
+      "expectTsValid": false,
+      "expectSwiftValid": false,
+      "payload": {
+        "schemaVersion": 1,
+        "theme": "lotus-dawn",
+        "defaultState": "IA",
+        "isDemoData": false,
+        "jobs": [
+          {
+            "id": "j1",
+            "name": "ICU",
+            "employer": "Hospital",
+            "employerGroupId": "emp1",
+            "facility": "ICU",
+            "role": "RN",
+            "employmentType": "FT",
+            "colorSwatchId": "petal-rose",
+            "colorHex": "#C82D75",
+            "state": "IA",
+            "rateHistory": [{ "effectiveDate": "2026-01-01", "baseRate": "40.00" }],
+            "payPeriodCadence": "weekly",
+            "payPeriodAnchorDate": "2026-01-05",
+            "paydayOffsetDays": 5,
+            "workweekStartDay": 1,
+            "overtimePolicy": "flsa_40",
+            "breakWindowPolicy": "non_window_first",
+            "payRules": [
+              {
+                "id": "half1",
+                "name": "Half window",
+                "kind": "time_window",
+                "ratePerHour": "4.00",
+                "windowStartMin": 1140,
+                "stacking": "stack",
+                "includeInRegularRate": true
+              }
+            ]
+          }
+        ],
+        "shifts": [],
+        "paychecks": [],
+        "netProfile": {
+          "enabled": false,
+          "filingStatus": "single",
+          "federalWithholdingBps": 1200,
+          "stateWithholdingBps": 380,
+          "includeFica": true,
+          "perJobDeductions": {}
+        }
+      }
+    }
+  ]
+}

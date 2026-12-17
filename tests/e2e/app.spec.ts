@@ -239,7 +239,7 @@ test('full multi-employer RN workflow, WCAG 2.2 AA a11y, focus trap, Undo, in-pl
   await navigateTab(page, 'profile', isMobile);
   await page.getByTestId('toggle-net-profile').click();
   await page.getByTestId('copy-diagnostics-btn').click();
-  await expect(page.getByTestId('diagnostics-preview')).toContainText('App version: v1.0.0');
+  await expect(page.getByTestId('diagnostics-preview')).toContainText('App version: v1.1.0');
   await expect(page.getByTestId('diagnostics-preview')).not.toContainText('Riverside');
   await expectAccessible(page, `${tag} Profile (Lotus Dawn)`);
 

@@ -347,6 +347,7 @@
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_TESTABILITY = YES;
+				ONLY_ACTIVE_ARCH = YES;
 			};
 			name = Debug;
 		};
@@ -381,7 +382,7 @@
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				MARKETING_VERSION = 1.1.0;
-				LOTUSPAY_BUNDLE_ID = local.lotuspay.iphone;
+				LOTUSPAY_BUNDLE_ID = io.github.ledbetter117.lotuspay;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(LOTUSPAY_BUNDLE_ID)";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTS_MACCATALYST = NO;
@@ -402,7 +403,7 @@
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				MARKETING_VERSION = 1.1.0;
-				LOTUSPAY_BUNDLE_ID = local.lotuspay.iphone;
+				LOTUSPAY_BUNDLE_ID = io.github.ledbetter117.lotuspay;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(LOTUSPAY_BUNDLE_ID)";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTS_MACCATALYST = NO;
@@ -414,7 +415,7 @@
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				GENERATE_INFOPLIST_FILE = YES;
-				LOTUSPAY_BUNDLE_ID = local.lotuspay.iphone;
+				LOTUSPAY_BUNDLE_ID = io.github.ledbetter117.lotuspay;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(LOTUSPAY_BUNDLE_ID).uitests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TEST_TARGET_NAME = LotusPay;
@@ -426,7 +427,7 @@
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				GENERATE_INFOPLIST_FILE = YES;
-				LOTUSPAY_BUNDLE_ID = local.lotuspay.iphone;
+				LOTUSPAY_BUNDLE_ID = io.github.ledbetter117.lotuspay;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(LOTUSPAY_BUNDLE_ID).uitests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TEST_TARGET_NAME = LotusPay;

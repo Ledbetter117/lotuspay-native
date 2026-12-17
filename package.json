@@ -1,6 +1,6 @@
 {
   "name": "lotuspay",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -23,7 +23,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",
-    "verify": "npm run typecheck && npm run test && npm run build && npm run e2e",
+    "verify": "npm run notices:check && npm run typecheck && npm run test && npm run build && npm run e2e",
+    "notices:generate": "node scripts/generate_notices.mjs",
+    "notices:check": "node scripts/generate_notices.mjs --check",
     "icons:generate": "node scripts/generate_ios_icons.mjs",
     "package:release": "node scripts/package_release.mjs",
     "export:github-clean": "node scripts/export_clean_github_repo.mjs"

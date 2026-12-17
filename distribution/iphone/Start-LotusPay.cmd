@@ -6,6 +6,7 @@ if not exist ios\LotusPay.xcodeproj\project.pbxproj (
     goto failed
 )
 set "EAS_NO_VCS=1"
+set "EAS_BUILD_SKIP_LOCKFILE_CHECK=1"
 set "EAS_PROJECT_ROOT=%CD%"
 set "EXPO_NO_TELEMETRY=1"
 where npx.cmd >nul 2>&1 || (

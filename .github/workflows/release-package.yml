@@ -23,10 +23,27 @@ jobs:
           cache: "npm"
 
       - run: npm ci
+      - run: npm run notices:check
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
       - run: npm run package:release
+
+      - name: Verify release checksums & extracted bundle integrity
+        run: |
+          set -euo pipefail
+          (cd release && sha256sum -c SHA256SUMS.txt)
+          TMP_VERIFY="$(mktemp -d)"
+          trap 'rm -rf "$TMP_VERIFY"' EXIT
+          unzip -q release/*.zip -d "$TMP_VERIFY"
+          (cd "$TMP_VERIFY" && sha256sum -c BUNDLE-SHA256SUMS.txt)
+          test -f "$TMP_VERIFY/OFL-1.1.txt"
+          test -f "$TMP_VERIFY/app/OFL-1.1.txt"
+          test -f "$TMP_VERIFY/THIRD-PARTY-NOTICES.txt"
+          test -f "$TMP_VERIFY/app/THIRD-PARTY-NOTICES.txt"
+          test -f "$TMP_VERIFY/PRIVACY.txt"
+          test -f "$TMP_VERIFY/app/PRIVACY.txt"
+          test -f "$TMP_VERIFY/PRIVACY.md"
 
       - name: Upload Release Zip & SHA256SUMS Artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

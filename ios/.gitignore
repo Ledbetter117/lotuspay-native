@@ -7,4 +7,6 @@ xcuserdata/
 *.xcarchive
 *.ipa
 /Packages/PayCore/Info.plist
+/Packages/LotusData/Info.plist
+/Packages/*/Info.plist
 .DS_Store

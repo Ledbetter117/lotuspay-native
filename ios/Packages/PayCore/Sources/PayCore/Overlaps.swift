@@ -3,7 +3,7 @@ import Foundation
 extension PayEngine {
     /// Up to 50 shift pairs. A warning never changes the entered hours or estimated pay.
     public static func overlapWarnings(shifts: [PayShift], from: String, through: String) -> [String] {
-        guard shifts.count <= 5000, let first = PayCalendar.dayNumber(from), let last = PayCalendar.dayNumber(through),
+        guard shifts.count <= 5000, let first = PayCalendar.marginDayNumber(from), let last = PayCalendar.marginDayNumber(through),
               first <= last else { return [] }
         let window = (first * 86_400)..<((last + 1) * 86_400)
         struct Entry {

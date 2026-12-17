@@ -118,11 +118,11 @@ final class OfflineEntryTests: XCTestCase {
         let tabs = app.tabBars.buttons
         tabs["Check My Pay"].tap()
         app.buttons["Add paycheck"].tap()
-        let amount = app.textFields["Actual dollars"]
+        let amount = app.textFields["Actual amount in dollars"]
         amount.tap()
         amount.typeText("2100.00")
         app.buttons["Save paycheck"].tap()
-        let recorded = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "2100.00")).firstMatch
+        let recorded = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "$2,100.00")).firstMatch
         XCTAssertTrue(recorded.waitForExistence(timeout: 8))
 
         tabs["Profile"].tap()
@@ -139,18 +139,24 @@ final class OfflineEntryTests: XCTestCase {
         tabs["Check My Pay"].tap()
         recorded.tap()
         app.buttons["Delete paycheck"].tap()
-        app.buttons["confirmDeletePaycheck"].tap()
+        // iOS 26.5 nests the dialog button inside a wrapper that carries the same identifier.
+        app.buttons["confirmDeletePaycheck"].firstMatch.tap()
         let empty = app.staticTexts["Enter the amount on your pay stub to compare it with the same job and pay period."]
         XCTAssertTrue(empty.waitForExistence(timeout: 8))
 
         tabs["Profile"].tap()
         app.buttons["Import backup from Files"].tap()
         let file = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", filename)).firstMatch
-        if !file.waitForExistence(timeout: 3) {
-            let recents = app.buttons["Recents"]
-            if recents.exists { recents.tap() }
+        if !file.waitForExistence(timeout: 20) {
+            // Recents depends on file indexing, which a simulator may not provide; open the device folder instead.
+            let browse = app.buttons["Browse"]
+            if browse.exists { browse.tap() }
+            let onDevice = app.staticTexts["On My iPhone"]
+            if onDevice.waitForExistence(timeout: 15) { onDevice.tap() }
+            let folder = app.staticTexts["LotusPay"]
+            if !file.waitForExistence(timeout: 10), folder.exists { folder.tap() }
         }
-        XCTAssertTrue(file.waitForExistence(timeout: 8))
+        XCTAssertTrue(file.waitForExistence(timeout: 30))
         file.tap()
         let replace = app.buttons["Replace with this backup"]
         if !replace.waitForExistence(timeout: 2), app.buttons["Open"].exists { app.buttons["Open"].tap() }
@@ -166,11 +172,127 @@ final class OfflineEntryTests: XCTestCase {
         XCTAssertEqual(app.staticTexts["grossTotal"].label, "$320.00")
 
         tabs["Profile"].tap()
-        app.buttons["Undo last import"].tap()
+        let undoImport = app.buttons["Undo last import"]
+        for _ in 0..<3 where !undoImport.isHittable { app.swipeUp() }
+        undoImport.tap()
         app.buttons["Restore previous records"].tap()
         XCTAssertTrue(app.alerts.staticTexts["Previous records restored."].waitForExistence(timeout: 8))
         app.alerts.buttons["OK"].tap()
         tabs["Check My Pay"].tap()
         XCTAssertTrue(empty.waitForExistence(timeout: 8))
+    }
+
+    // MARK: Founder feedback round 1 (2026-12-12)
+
+    private func shot(_ app: XCUIApplication, _ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    func testSampleJobsShowPayAndOneDeletesWithItsShift() {
+        let app = launch()
+        let samples = app.buttons["loadSamples"]
+        XCTAssertTrue(samples.waitForExistence(timeout: 30))
+        samples.tap()
+        XCTAssertTrue(app.staticTexts["grossTotal"].waitForExistence(timeout: 30))
+        shot(app, "samples-overview")
+        app.tabBars.buttons["Jobs"].tap()
+        let edJob = app.staticTexts["Sample ED RN \u{00B7} Days"]
+        XCTAssertTrue(edJob.waitForExistence(timeout: 15))
+        edJob.swipeLeft()
+        app.buttons["Delete"].tap()
+        let confirm = app.buttons["Delete job and its records"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 15))
+        shot(app, "delete-confirmation")
+        confirm.tap()
+        XCTAssertTrue(edJob.waitForNonExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["Sample ICU RN \u{00B7} Nights"].exists)
+        app.terminate(); app.launch()
+        app.tabBars.buttons["Jobs"].tap()
+        XCTAssertTrue(app.staticTexts["Sample ICU RN \u{00B7} Nights"].waitForExistence(timeout: 30))
+        XCTAssertFalse(edJob.exists)
+    }
+
+    func testDollarSignRateAndNightDifferentialSaveAsDollars() {
+        let app = launch()
+        let firstJob = app.buttons["Add first job"]
+        XCTAssertTrue(firstJob.waitForExistence(timeout: 30))
+        firstJob.tap()
+        let name = app.textFields["jobName"]
+        XCTAssertTrue(name.waitForExistence(timeout: 15))
+        name.tap(); name.typeText("Harbor")
+        let employer = app.textFields["employer"]
+        employer.tap(); employer.typeText("Harbor RN")
+        let rate = app.textFields["baseRate0"]
+        rate.tap(); rate.typeText("$1,042.5")
+        let add = app.buttons["addDifferential"]
+        if !add.isHittable { app.swipeUp() }
+        add.tap()
+        let preset = app.buttons["Night shift differential"]
+        XCTAssertTrue(preset.waitForExistence(timeout: 15))
+        preset.tap()
+        let rule = app.buttons["Night shift differential"]
+        for _ in 0..<4 where !rule.isHittable { app.swipeUp() }
+        XCTAssertTrue(rule.waitForExistence(timeout: 15))
+        rule.tap()
+        let premium = app.textFields["ruleRate"]
+        XCTAssertTrue(premium.waitForExistence(timeout: 15))
+        premium.tap(); premium.typeText("$4")
+        shot(app, "night-differential-form")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.buttons["saveJob"].tap()
+        XCTAssertTrue(app.buttons["Log shift"].waitForExistence(timeout: 30))
+        app.tabBars.buttons["Jobs"].tap()
+        app.staticTexts["Harbor"].tap()
+        let saved = app.textFields["baseRate0"]
+        XCTAssertTrue(saved.waitForExistence(timeout: 15))
+        XCTAssertEqual(saved.value as? String, "1042.50")
+    }
+
+    func testEveryThemeRecolorsTheScreens() {
+        let app = launch("shift")
+        XCTAssertTrue(app.staticTexts["grossTotal"].waitForExistence(timeout: 30))
+        for (id, label) in [("lotus-dawn", "Lotus Dawn"), ("lavender-lotus", "Lavender Lotus"), ("jade-pond", "Jade Pond"), ("moonlit-lotus", "Moonlit Lotus")] {
+            app.tabBars.buttons["Profile"].tap()
+            let picker = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Theme'")).firstMatch
+            XCTAssertTrue(picker.waitForExistence(timeout: 15))
+            picker.tap()
+            let option = app.buttons[label]
+            XCTAssertTrue(option.waitForExistence(timeout: 15), label)
+            option.tap()
+            shot(app, "theme-\(id)-profile")
+            app.tabBars.buttons["Overview"].tap()
+            XCTAssertTrue(app.staticTexts["grossTotal"].waitForExistence(timeout: 30))
+            shot(app, "theme-\(id)-overview")
+        }
+    }
+
+    func testStressLedgerAtLimitsOpensReportsAndScrolls() {
+        let started = Date()
+        let app = launch("stress")
+        let total = app.staticTexts["grossTotal"]
+        XCTAssertTrue(total.waitForExistence(timeout: 180))
+        let firstReport = Date().timeIntervalSince(started)
+        shot(app, "stress-overview")
+        let options = XCTMeasureOptions()
+        options.iterationCount = 3
+        measure(metrics: [XCTClockMetric(), XCTMemoryMetric(application: app), XCTCPUMetric(application: app)], options: options) {
+            app.tabBars.buttons["Jobs"].tap()
+            XCTAssertTrue(app.navigationBars["Jobs"].waitForExistence(timeout: 60))
+            XCTAssertGreaterThan(app.cells.count, 0)
+            app.swipeUp(); app.swipeUp()
+            app.tabBars.buttons["Check My Pay"].tap()
+            app.swipeUp(); app.swipeUp()
+            app.tabBars.buttons["Overview"].tap()
+            XCTAssertTrue(total.waitForExistence(timeout: 60))
+            app.swipeUp(); app.swipeUp(); app.swipeDown(); app.swipeDown()
+        }
+        let note = XCTAttachment(string: String(format: "Launch to first report with 50 jobs, 5,000 shifts, 1,000 paychecks: %.1f s", firstReport))
+        note.name = "stress-first-report-seconds"
+        note.lifetime = .keepAlways
+        add(note)
+        XCTAssertLessThan(firstReport, 180)
     }
 }

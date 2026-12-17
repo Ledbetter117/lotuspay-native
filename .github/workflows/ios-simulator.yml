@@ -1,0 +1,98 @@
+name: iPhone Simulator Tests and Recording
+
+# Runs the native app on a hosted iOS Simulator: the ten UI tests plus store tests,
+# a screen recording of the run, a launch screenshot and a launch profile.
+# GitHub-hosted runners are free for public repositories.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ["ios/**", "conformance/**", "tests/te-stress/ed_2month_fixture.json", ".github/workflows/ios-simulator.yml"]
+  push:
+    branches: [main, native/iphone-local]
+    paths: ["ios/**", "conformance/**", "tests/te-stress/ed_2month_fixture.json", ".github/workflows/ios-simulator.yml"]
+
+concurrency:
+  group: ios-simulator-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  simulator:
+    name: Simulator tests, video and profile
+    runs-on: macos-15
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Boot an iPhone simulator
+        id: sim
+        uses: futureware-tech/simulator-action@c768f52966d5f70335ec77881f9806b24a52f80e # v6
+        with:
+          model: "iPhone 16"
+          erase_before_boot: true
+          wait_for_boot: true
+
+      - name: Start screen recording
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+        run: |
+          mkdir -p evidence
+          xcrun simctl io "$UDID" recordVideo --codec=h264 --force evidence/simulator-run.mp4 >/dev/null 2>&1 </dev/null &
+          echo $! > evidence/.recorder.pid
+
+      - name: Run store tests and the ten UI tests on the simulator
+        env:
+          LOTUSPAY_SIMULATOR_UDID: ${{ steps.sim.outputs.udid }}
+        run: bash ios/verify-mac.sh
+
+      - name: Stop recording, then screenshot and profile the launch
+        if: always()
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+        run: |
+          if [[ -f evidence/.recorder.pid ]]; then
+            rec_pid="$(cat evidence/.recorder.pid)"
+            if [[ -n "$rec_pid" ]] && kill -0 "$rec_pid" 2>/dev/null; then
+              kill -INT "$rec_pid" 2>/dev/null || true
+              wait "$rec_pid" 2>/dev/null || true
+              for _ in $(seq 1 20); do
+                kill -0 "$rec_pid" 2>/dev/null || break
+                sleep 0.5
+              done
+              if kill -0 "$rec_pid" 2>/dev/null; then
+                kill -TERM "$rec_pid" 2>/dev/null || true
+                sleep 1
+              fi
+            fi
+            rm -f evidence/.recorder.pid
+          fi
+          out="$(cat build/.lotuspay-verification 2>/dev/null || true)"
+          [[ -n "$out" && -d "$out" ]] || { echo "verify-mac.sh left no evidence directory"; exit 0; }
+          cp -R "$out"/*.xcresult "$out"/evidence evidence/ 2>/dev/null || true
+          app="$out/DerivedData/Build/Products/Debug-iphonesimulator/LotusPay.app"
+          [[ -d "$app" ]] || { echo "No simulator app was built"; exit 0; }
+          xcrun simctl install "$UDID" "$app"
+          bundle="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
+          xcrun simctl launch "$UDID" "$bundle"
+          sleep 5
+          xcrun simctl io "$UDID" screenshot evidence/launch.png
+          xcrun simctl terminate "$UDID" "$bundle" || true
+          # shortcut: launch profile is unverified on hosted runners; the first run shows whether xctrace attaches.
+          xcrun xctrace record --template "Time Profiler" --device "$UDID" --time-limit 20s \
+            --output evidence/launch.trace --launch -- "$app" || echo "xctrace launch profile did not complete"
+          if [[ -d evidence/launch.trace ]]; then
+            xcrun xctrace export --input evidence/launch.trace --toc > evidence/launch-trace-toc.xml || true
+          fi
+
+      - name: Upload simulator evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: lotuspay-simulator-evidence
+          path: evidence/
+          retention-days: 14
+          if-no-files-found: warn

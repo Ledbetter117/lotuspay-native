@@ -117,7 +117,9 @@ private func validateJob(_ job: PayJob) throws {
         }
         try require(within(rule.windowStartMin, 0...1439) && within(rule.windowEndMin, 0...1440) &&
                     within(rule.spanStartDay, 0...6) && within(rule.spanEndDay, 0...6) &&
-                    ((rule.spanStartDay == nil) == (rule.spanEndDay == nil)), "Invalid pay rule window.")
+                    ((rule.spanStartDay == nil) == (rule.spanEndDay == nil)) &&
+                    (rule.spanStartDay != nil || (rule.windowStartMin == nil) == (rule.windowEndMin == nil)),
+                    "Invalid pay rule window.")
         try require(rule.windowMode.map { ["exact_overlap", "majority_shift"].contains($0) } ?? true, "Invalid window mode.")
         if let days = rule.holidayDates {
             try require(days.count <= 60 && days.allSatisfy(PayCalendar.isPayrollDate), "Invalid holiday dates.")
@@ -141,6 +143,6 @@ private func validateShift(_ shift: PayShift) throws {
         try require(within(shift.startFold, 0...1) && within(shift.endFold, 0...1) &&
                     ((shift.startFold == nil && shift.endFold == nil) || shift.timeZoneID != nil) &&
                     (shift.timedBreaks?.count ?? 0) <= 480, "Invalid native timing details.")
-        try PayEngine.validateBreaks(shift)
     }
+    try PayEngine.validateBreaks(shift)
 }

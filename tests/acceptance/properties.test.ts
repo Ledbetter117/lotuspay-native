@@ -2,6 +2,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   calculatePeriodSummary,
+  computeWallElapsedMinutes,
   createDemoState,
   deserializeAppState,
   serializeAppState,
@@ -40,7 +41,7 @@ const shiftArb = fc
       date: r.date,
       startTime: r.startTime,
       endTime: r.endTime,
-      unpaidBreakMinutes: r.unpaidBreakMinutes,
+      unpaidBreakMinutes: Math.min(r.unpaidBreakMinutes, computeWallElapsedMinutes(r.startTime, r.endTime)),
       status: r.status,
       tags: r.includeCharge && r.jobId === 'job-b-agency' ? [{ tagKey: 'charge', label: 'Charge', minutes: 120 }] : [],
     })

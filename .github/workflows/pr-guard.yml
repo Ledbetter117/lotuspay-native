@@ -41,9 +41,9 @@ jobs:
             FAIL=1
           fi
 
-          CRED_FILES=$(git ls-files | grep -iE '\.(pem|key|p12|pfx|credentials|keystore|jks|tfstate)$' || true)
+          CRED_FILES=$(git ls-files | grep -iE '\.(pem|key|p12|pfx|credentials|keystore|jks|tfstate|mobileprovision|cer|der|ipa|sqlite|sqlite3|db)$' || true)
           if [ -n "$CRED_FILES" ]; then
-            echo "::error::Tracked credential/key files detected: $CRED_FILES"
+            echo "::error::Tracked credential/key/signing/binary-state files detected: $CRED_FILES"
             FAIL=1
           fi
 
@@ -53,17 +53,76 @@ jobs:
             FAIL=1
           fi
 
-          LOCAL_PATHS=$(git grep -nE '([A-Za-z]:\\Users\\|/Users/[A-Za-z0-9._-]+/)' -- ':!package-lock.json' ':!scripts/export_clean_github_repo.mjs' ':!.github/workflows/pr-guard.yml' || true)
+          LOCAL_PATHS=$(git grep -nE '([A-Za-z]:[\\/]Users[\\/]|/Users/[A-Za-z0-9._-]+/)' -- ':!package-lock.json' ':!scripts/export_clean_github_repo.mjs' ':!.github/workflows/pr-guard.yml' || true)
           if [ -n "$LOCAL_PATHS" ]; then
             echo "::error::Personal local machine path detected in repo:"
             echo "$LOCAL_PATHS"
             FAIL=1
           fi
 
-          LARGE_FILES=$(git ls-files -z | xargs -0 -r stat -c '%s %n' | awk '$1 > 512000 && $2 != "package-lock.json" { print $0 }' || true)
+          PII_OR_HOSP=$(git grep -niE '([A-Za-z0-9._%+-]+@gmail\.com|\bMercy\s*(General|Regional|ICU|Medical|Hospital))' -- ':!package-lock.json' ':!scripts/export_clean_github_repo.mjs' ':!.github/workflows/pr-guard.yml' || true)
+          if [ -n "$PII_OR_HOSP" ]; then
+            echo "::error::Personal Gmail address or real-hospital identifier detected in repo:"
+            echo "$PII_OR_HOSP"
+            FAIL=1
+          fi
+
+          # Fork-safe & GitHub-Web-UI-safe commit email guard:
+          # - Owner commits anywhere in HEAD must use Ledbetter117 noreply (committer may also be GitHub's noreply@github.com)
+          # - Same-repo PR commits (base..HEAD) must use Ledbetter117 noreply for author and noreply for committer
+          # - External contributor fork PRs and merged external commits are never deadlocked
+          OWNER_EMAIL_RE='^([0-9]+\+)?Ledbetter117@users\.noreply\.github\.com$'
+          COMMITTER_EMAIL_RE='^(([0-9]+\+)?Ledbetter117@users\.noreply\.github\.com|noreply@github\.com)$'
+          while IFS='|' read -r sha an ae cn ce; do
+            if printf '%s\n%s\n' "$ae" "$ce" | grep -qiE '<id>'; then
+              echo "::error::Forbidden placeholder email in commit metadata ($sha: author=$ae committer=$ce)"
+              FAIL=1
+            fi
+            if printf '%s|%s\n' "$an" "$ae" | grep -qiE 'ledbetter'; then
+              if ! printf '%s\n' "$ae" | grep -qE "$OWNER_EMAIL_RE"; then
+                echo "::error::Owner commit author email must use GitHub noreply ($sha: $an <$ae>)"
+                FAIL=1
+              fi
+            fi
+            if printf '%s|%s\n' "$cn" "$ce" | grep -qiE 'ledbetter'; then
+              if ! printf '%s\n' "$ce" | grep -qE "$COMMITTER_EMAIL_RE"; then
+                echo "::error::Owner commit committer email must use GitHub noreply ($sha: $cn <$ce>)"
+                FAIL=1
+              fi
+            fi
+          done < <(git log --format='%H|%an|%ae|%cn|%ce' HEAD)
+
+          if [ "${{ github.event_name }}" = "pull_request" ] && [ "${{ github.event.pull_request.head.repo.full_name }}" = "${{ github.repository }}" ]; then
+            BASE_SHA="${{ github.event.pull_request.base.sha }}"
+            while IFS='|' read -r sha an ae cn ce; do
+              if printf '%s\n%s\n' "$ae" "$ce" | grep -qiE '@gmail\.com$'; then
+                echo "::error::Personal Gmail address in same-repo PR commit ($sha: author=$ae committer=$ce)"
+                FAIL=1
+              fi
+              if ! printf '%s\n' "$ae" | grep -qE "$OWNER_EMAIL_RE"; then
+                echo "::error::Same-repo PR commit author must use GitHub noreply ($sha: $an <$ae>)"
+                FAIL=1
+              fi
+              if ! printf '%s\n' "$ce" | grep -qE "$COMMITTER_EMAIL_RE"; then
+                echo "::error::Same-repo PR commit committer must use GitHub noreply ($sha: $cn <$ce>)"
+                FAIL=1
+              fi
+            done < <(git log --format='%H|%an|%ae|%cn|%ce' "${BASE_SHA}..HEAD")
+          fi
+
+          LARGE_FILES=""
+          while IFS= read -r -d '' file; do
+            if [ "$file" = "package-lock.json" ]; then
+              continue
+            fi
+            size=$(stat -c '%s' -- "$file")
+            if [ "$size" -gt 512000 ]; then
+              LARGE_FILES+="${size} ${file}"$'\n'
+            fi
+          done < <(git ls-files -z)
           if [ -n "$LARGE_FILES" ]; then
             echo "::error::Tracked file exceeds 500 KB budget:"
-            echo "$LARGE_FILES"
+            printf '%s' "$LARGE_FILES"
             FAIL=1
           fi
 
@@ -78,13 +137,25 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
-      - name: Verify zero outbound network telemetry/tracking in src/
+      - name: Verify zero outbound network telemetry/tracking in src/ and ios/
         run: |
           set -euo pipefail
           BAD_NET=$(git grep -nE '(fetch\s*\(\s*["'\''`]https?://|XMLHttpRequest|sendBeacon|google-analytics|googletagmanager|mixpanel|segment\.io|sentry\.io|posthog)' -- 'src/' || true)
           if [ -n "$BAD_NET" ]; then
             echo "::error::Outbound network or tracking call violates LotusPay 100% local-first guarantee:"
             echo "$BAD_NET"
+            exit 1
+          fi
+          BAD_IOS_NET=$(git grep -nE '\b(URLSession|WKWebView|SFSafariViewController|NWConnection|CFNetwork|NSURLConnection)\b' -- 'ios/' || true)
+          if [ -n "$BAD_IOS_NET" ]; then
+            echo "::error::Forbidden outbound network or WebView API detected in ios/:"
+            echo "$BAD_IOS_NET"
+            exit 1
+          fi
+          BAD_COMMERCIAL=$(git grep -niE '\b(Appcast|Talroo|Vivian|CompareKit|AttributionKit|utm_source|AdSupport|AppTrackingTransparency|NSUserTrackingUsageDescription|consumer-ios)\b' -- 'src/' 'ios/' || true)
+          if [ -n "$BAD_COMMERCIAL" ]; then
+            echo "::error::Commercial monetization or ATT token detected in non-commercial MIT repo (breaks Wave-1/Wave-2 CRA Recital 18 firewall):"
+            echo "$BAD_COMMERCIAL"
             exit 1
           fi
 
@@ -111,6 +182,24 @@ jobs:
             exit 1
           fi
 
+      - name: Verify iOS export-compliance plist flag and confidentiality-crypto tripwire
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import plistlib
+          with open("ios/LotusPayApp/Info.plist", "rb") as f:
+              plist = plistlib.load(f)
+          val = plist.get("ITSAppUsesNonExemptEncryption")
+          assert val is False, f"Expected ITSAppUsesNonExemptEncryption=false, got {val!r}"
+          print("Export compliance plist check PASS: ITSAppUsesNonExemptEncryption=false")
+          PY
+          CRYPTO_HITS=$(git grep -nE '(AES\.GCM|ChaChaPoly|CCCrypt|SecKeyCreateEncryptedData|crypto\.subtle)' -- 'src/' 'ios/' || true)
+          if [ -n "$CRYPTO_HITS" ]; then
+            echo "::error::Confidentiality cryptography detected in src/ or ios/ — review ITSAppUsesNonExemptEncryption and EAR compliance:"
+            echo "$CRYPTO_HITS"
+            exit 1
+          fi
+
   # ============================================================================
   # GATE 3: TypeScript Strict, Unit/Property/Stress/Token Suite & PWA Build Gate
   # ============================================================================
@@ -128,6 +217,9 @@ jobs:
       - name: Install dependencies (reproducible lockfile)
         run: npm ci
 
+      - name: Verify third-party notices, runtime license allowlist & synced PRIVACY.txt
+        run: npm run notices:check
+
       - name: Strict TypeScript check
         run: npm run typecheck
 
@@ -141,15 +233,28 @@ jobs:
           node -e '
             const fs = require("node:fs");
             const manifest = JSON.parse(fs.readFileSync("dist/precache-manifest.json", "utf8"));
-            if (!Array.isArray(manifest.urls) || manifest.urls.length < 8 || manifest.urls.length > 25) {
+            if (!Array.isArray(manifest.urls) || manifest.urls.length < 10 || manifest.urls.length > 25) {
               throw new Error(`Precache manifest count out of bounds: ${manifest.urls?.length}`);
             }
             const sw = fs.readFileSync("dist/sw.js", "utf8");
             if (sw.includes("__LOTUS_CACHE_NAME__") || !sw.includes(manifest.version)) {
               throw new Error("dist/sw.js cache version stamp mismatch!");
             }
-            for (const req of ["dist/apple-touch-icon.png", "dist/icon-192.png", "dist/icon-512.png", "dist/manifest.webmanifest"]) {
-              if (!fs.existsSync(req)) throw new Error(`Missing required iOS PWA file: ${req}`);
+            for (const req of [
+              "dist/apple-touch-icon.png",
+              "dist/icon-192.png",
+              "dist/icon-512.png",
+              "dist/manifest.webmanifest",
+              "dist/OFL-1.1.txt",
+              "dist/THIRD-PARTY-NOTICES.txt",
+              "dist/PRIVACY.txt",
+            ]) {
+              if (!fs.existsSync(req)) throw new Error(`Missing required iOS PWA / license file: ${req}`);
+            }
+            for (const precached of ["OFL-1.1.txt", "THIRD-PARTY-NOTICES.txt", "PRIVACY.txt"]) {
+              if (!manifest.urls.includes(precached)) {
+                throw new Error(`Missing required precached legal notice URL: ${precached}`);
+              }
             }
             console.log(`PWA Guard OK: ${manifest.version} (${manifest.urls.length} precached URLs)`);
           '
@@ -160,6 +265,52 @@ jobs:
           name: lotuspay-dist
           path: dist/
           retention-days: 1
+
+  # ============================================================================
+  # GATE 3b: Native Swift Packages (xcodebuild) & Python Verifier Unit Tests
+  # ============================================================================
+  native-portable-and-tooling:
+    name: "Guard 3b · Native Swift & Python Verifier Tests"
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: ".nvmrc"
+
+      - name: Run Python iOS artifact, packaging & Sentinel verifier tests
+        run: |
+          set -euo pipefail
+          python3 -B -m unittest ios/test_iphone_artifact.py
+          python3 -B -m unittest scripts/test_packaging_and_sentinel.py
+
+      - name: Run Swift package unit, CoreData & conformance tests (xcodebuild)
+        run: |
+          set -euo pipefail
+          swift --version
+          xcodebuild -version
+          for pkg in PayCore LotusData LotusReports; do
+            (
+              cd "ios/Packages/$pkg"
+              schemes_json="$(mktemp)"
+              trap 'rm -f "$schemes_json"' EXIT
+              xcodebuild -list -json > "$schemes_json"
+              scheme="$(python3 - "$schemes_json" "$pkg" <<'PY'
+          import json, sys
+          info = json.load(open(sys.argv[1]))
+          schemes = info.get("workspace", info.get("project", {})).get("schemes", [])
+          name = sys.argv[2]
+          match = next((s for s in (name + "-Package", name) if s in schemes), None)
+          if not match:
+              raise SystemExit("No package test scheme for " + name + ": " + repr(schemes))
+          print(match)
+          PY
+          )"
+              xcodebuild -scheme "$scheme" -destination 'platform=macOS' \
+                -only-testing:"${pkg}Tests" -parallel-testing-enabled NO test
+            )
+          done
 
   # ============================================================================
   # GATE 4: Phone (390x844) + Desktop (1280x800) Playwright E2E, Offline & A11y
@@ -197,7 +348,7 @@ jobs:
   overwatch-guidance:
     name: "Guard 5 · PR Overwatch Review Guidance"
     if: github.event_name == 'pull_request'
-    needs: [sentinel-hygiene, privacy-and-invariants, build-and-unit, e2e-and-a11y]
+    needs: [sentinel-hygiene, privacy-and-invariants, build-and-unit, native-portable-and-tooling, e2e-and-a11y]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -228,7 +379,18 @@ jobs:
             const hasPwa = changed.some((f) => f === 'public/sw.js' || f === 'public/manifest.webmanifest' || f === 'vite.config.ts' || f === 'index.html' || f === 'src/main.tsx');
             const hasTokens = changed.some((f) => f.startsWith('tokens/') || f === 'src/styles/lotus.css');
             const hasUi = changed.some((f) => f.startsWith('src/components/') || f === 'src/App.tsx');
-            const hasTests = changed.some((f) => f.startsWith('tests/'));
+            const hasIosNative = changed.some((f) => f.startsWith('ios/'));
+            const hasDistribution = changed.some((f) => f.startsWith('distribution/') || f.startsWith('scripts/'));
+            const hasConformance = changed.some((f) => f.startsWith('conformance/'));
+            const hasTests = changed.some((f) =>
+              f.startsWith('tests/') ||
+              f.startsWith('conformance/') ||
+              f.startsWith('ios/LotusPayUITests/') ||
+              /^ios\/Packages\/[^/]+\/Tests\//.test(f) ||
+              f === 'ios/test_iphone_artifact.py' ||
+              f === 'ios/windows/test_usb_install.py' ||
+              f === 'scripts/test_packaging_and_sentinel.py'
+            );
             const hasCi = changed.some((f) => f.startsWith('.github/'));
 
             if (hasEngine) {
@@ -251,12 +413,24 @@ jobs:
               zones.push('`UI Components / A11y`');
               guidance.push('- **UI touched:** Verify 390px iPhone viewport (no horizontal overflow, `16px` inputs to avoid iOS zoom, 44px touch targets, modal focus trap).');
             }
+            if (hasIosNative) {
+              zones.push('`Native iOS App / Swift Packages / Verifiers`');
+              guidance.push('- **Native iOS touched:** Confirm TS↔Swift pay/schema parity, zero outbound network APIs, `ios-simulator.yml` Simulator checks, and `CURRENT_PROJECT_VERSION` bump for app updates.');
+            }
+            if (hasDistribution) {
+              zones.push('`Distribution / Windows Kit / Release Scripts`');
+              guidance.push('- **Distribution / Scripts touched:** Confirm Windows EAS kit lockfile/dirty-tree guards, `SHA256SUMS.txt` verification, and clean-export Repo Sentinel coverage.');
+            }
+            if (hasConformance) {
+              zones.push('`Cross-Engine Conformance Vectors`');
+              guidance.push('- **Conformance vectors touched:** Confirm both TypeScript (`npm test`) and Swift (`swift test`) pass every shared vector identically.');
+            }
             if (hasCi) {
               zones.push('`CI / PR Guard Workflows`');
-              guidance.push('- **CI/Security touched:** Review workflow `permissions:` remain least-privilege and never weaken PR Guard gates.');
+              guidance.push('- **CI/Security touched:** Review workflow `permissions:` remain least-privilege, all Actions stay 40-char SHA-pinned, and PR Guard gates are never weakened.');
             }
-            if ((hasEngine || hasStorage || hasUi) && !hasTests) {
-              guidance.push('- **⚠️ Overwatch Advisory:** Production code changed with **no files modified under `tests/`** — confirm whether a regression test should be added.');
+            if ((hasEngine || hasStorage || hasUi || hasIosNative) && !hasTests) {
+              guidance.push('- **⚠️ Overwatch Advisory:** Production code changed with **no automated test files modified** — confirm whether a regression test should be added.');
             }
 
             const marker = '<!-- lotuspay-pr-guard-overwatch -->';
@@ -264,7 +438,7 @@ jobs:
               marker,
               '## 🛡️ LotusPay PR Guard Overwatch',
               '',
-              `**Status:** All automated gates passed (Repo Sentinel, Privacy/CSP, BigInt Math Suite, PWA Bundle, Phone/Desktop E2E & WCAG 2.2 AA).`,
+              `**Status:** All automated gates passed (Repo Sentinel, Privacy/CSP, BigInt Math Suite, Native Portable Swift & Python Verifiers, PWA Bundle, Phone/Desktop E2E & WCAG 2.2 AA).`,
               `**Files changed:** ${changed.length} | **Risk zones:** ${zones.length ? zones.join(', ') : '`Docs / Metadata only`'}`,
               '',
               '### Reviewer Guidance',

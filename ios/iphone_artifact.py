@@ -1,6 +1,5 @@
 """Inspect LotusPay's Apple-built artifacts and emit shareable, credential-free receipts."""
 import datetime as dt
-import fnmatch
 import hashlib
 import json
 import os
@@ -47,16 +46,81 @@ def release_settings(settings):
     return {"bundle_identifier": value, "version": version, "build": build}
 
 
+def _strip_swift_comments(text):
+    out = []
+    i = 0
+    n = len(text)
+    depth = 0
+    in_string = False
+    while i < n:
+        ch = text[i]
+        nxt = text[i + 1] if i + 1 < n else ""
+        if depth > 0:
+            if ch == "/" and nxt == "*":
+                depth += 1
+                i += 2
+            elif ch == "*" and nxt == "/":
+                depth -= 1
+                out.append(" ")
+                i += 2
+            else:
+                out.append("\n" if ch == "\n" else " ")
+                i += 1
+            continue
+        if in_string:
+            out.append(ch)
+            if ch == "\\" and i + 1 < n:
+                out.append(nxt)
+                i += 2
+                continue
+            if ch == '"':
+                in_string = False
+            i += 1
+            continue
+        if ch == '"':
+            in_string = True
+            out.append(ch)
+            i += 1
+        elif ch == "/" and nxt == "/":
+            i += 2
+            while i < n and text[i] != "\n":
+                i += 1
+        elif ch == "/" and nxt == "*":
+            depth = 1
+            out.append(" ")
+            i += 2
+        else:
+            out.append(ch)
+            i += 1
+    return "".join(out)
+
+
+def _matches_app_id(app_id, pattern):
+    if not isinstance(pattern, str) or not pattern:
+        return False
+    if any(ch in pattern for ch in "[]?"):
+        return False
+    if pattern == app_id:
+        return True
+    if pattern.endswith(".*") and "*" not in pattern[:-1]:
+        return app_id.startswith(pattern[:-1])
+    return False
+
+
 def test_summary(summary, tree, source, minimum):
     files = [source] if source.is_file() else list(source.rglob("*.swift"))
     expected = set()
+    method_re = re.compile(
+        r"\s*(?:(?:@\w+(?:\([^)]*\))?|(?:public|internal|open|override|final|nonisolated|dynamic))\s+)*func\s+(test\w+)\s*\("
+    )
     for path in files:
         suite = None
-        for line in path.read_text(encoding="utf-8").splitlines():
+        cleaned = _strip_swift_comments(path.read_text(encoding="utf-8"))
+        for line in cleaned.splitlines():
             cls = re.search(r"\bclass\s+(\w+)\s*:\s*(?:XCTest\.)?XCTestCase\b", line)
             if cls:
                 suite = cls[1]
-            method = re.match(r"\s*func\s+(test\w+)\s*\(", line)
+            method = method_re.match(line)
             if method:
                 require(suite, f"Test method outside a recognized XCTest case in {path.name}")
                 identifier = f"{suite}/{method[1]}"
@@ -103,7 +167,7 @@ def profile_receipt(profile, signed, expected, leaf, now, device=None):
     prefix = profile["ApplicationIdentifierPrefix"]
     app_id = signed.get("application-identifier", "")
     require(any(app_id == f"{p}.{expected}" for p in prefix) and
-            fnmatch.fnmatchcase(app_id, ent.get("application-identifier", "")), "Profile bundle ID mismatch")
+            _matches_app_id(app_id, ent.get("application-identifier", "")), "Profile bundle ID mismatch")
     team = signed.get("com.apple.developer.team-identifier")
     require(team and team in profile["TeamIdentifier"] and team == ent.get("com.apple.developer.team-identifier"),
             "Profile team mismatch")

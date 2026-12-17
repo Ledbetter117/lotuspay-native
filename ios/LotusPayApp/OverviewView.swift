@@ -20,7 +20,14 @@ struct OverviewView: View {
                 if book.ledger.jobs.isEmpty {
                     Label("Start with your job", systemImage: "leaf.fill").font(.title2.bold())
                     Text("Enter your rate and workweek once. Your shifts and pay stay on this iPhone.")
-                    Button("Add first job", action: addJob).buttonStyle(.borderedProminent)
+                    Button(action: addJob) {
+                        Text("Add first job").foregroundStyle(PetalTheme(book.ledger.theme).onAccent)
+                    }.buttonStyle(.borderedProminent)
+                    Button("Try with sample jobs") {
+                        book.change { SampleLedger.add(to: &$0, today: PayrollDates.today()) }
+                    }.accessibilityIdentifier("loadSamples")
+                    Text("Loads three made-up nursing jobs with differentials and shifts. Edit or delete them any time on the Jobs tab.")
+                        .font(.footnote).foregroundStyle(.secondary)
                 } else {
                     let incomplete = rows.contains { !$0.issues.isEmpty }
                     if displayedKey == key {
@@ -29,8 +36,9 @@ struct OverviewView: View {
                             .font(.system(.largeTitle, design: .rounded).bold()).monospacedDigit()
                             .accessibilityIdentifier("grossTotal")
                     } else { ProgressView("Calculating pay") }
-                    Button(action: addShift) { Label("Log shift", systemImage: "plus") }
-                        .buttonStyle(.borderedProminent).disabled(!book.ledger.jobs.contains { $0.archived != true })
+                    Button(action: addShift) {
+                        Label("Log shift", systemImage: "plus").foregroundStyle(PetalTheme(book.ledger.theme).onAccent)
+                    }.buttonStyle(.borderedProminent).disabled(!book.ledger.jobs.contains { $0.archived != true })
                     Picker("Show", selection: $basis) {
                         ForEach(ReportBasis.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                     }
@@ -70,8 +78,7 @@ struct OverviewView: View {
                 }
             }
         }
-        .scrollContentBackground(.hidden)
-        .background(PetalTheme(book.ledger.theme).canvas)
+        .petalChrome()
         .navigationTitle("LotusPay")
         .task(id: key) {
             let snapshot = book.ledger, requested = key
@@ -122,14 +129,18 @@ struct JobReportView: View {
             }
             Section("How it was calculated") {
                 ForEach(Array(row.components.enumerated()), id: \.offset) { _, line in
+                    // Split so the Xcode 26.6 type checker stays within its budget on one long expression.
+                    let through: String = line.throughDate.map { " – " + $0 } ?? ""
+                    let minutes: String = line.minutesAreExact ? " · \(line.minutes) min" : " · Combined premiums"
+                    let rate: String = line.rateCentsPerHour.map { " at \(Display.dollars($0))/hr" } ?? ""
                     VStack(alignment: .leading) {
                         Text(line.label).font(.headline)
-                        Text(line.date + (line.throughDate.map { " – " + $0 } ?? "") + (line.minutesAreExact ? " · \(line.minutes) min" : " · Combined premiums") +
-                             (line.rateCentsPerHour.map { " at \(Display.dollars($0))/hr" } ?? ""))
+                        Text(line.date + through + minutes + rate)
                         Text(Display.dollars(line.cents)).monospacedDigit()
                     }
                 }
             }
         }.navigationTitle(row.job.name)
+        .petalChrome()
     }
 }

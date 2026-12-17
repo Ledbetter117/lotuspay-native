@@ -8,7 +8,18 @@ if (!projectId) throw new Error('Run the Windows launcher to link this LotusPay 
 
 const result = spawnSync(process.env.ComSpec || 'cmd.exe', [
     '/d', '/c', 'npx.cmd --yes eas-cli@28.2.0 build --platform ios --profile ' + profile + ' --wait --non-interactive --json',
-], { encoding: 'utf8', stdio: ['inherit', 'pipe', 'inherit'], maxBuffer: 8 * 1024 * 1024 });
+], {
+    encoding: 'utf8',
+    stdio: ['inherit', 'pipe', 'inherit'],
+    maxBuffer: 8 * 1024 * 1024,
+    env: {
+        ...process.env,
+        EAS_NO_VCS: '1',
+        EAS_BUILD_SKIP_LOCKFILE_CHECK: '1',
+        EXPO_NO_TELEMETRY: '1',
+        EAS_PROJECT_ROOT: process.env.EAS_PROJECT_ROOT || __dirname,
+    },
+});
 function finish() {
     if (result.error) throw result.error;
     if (!result.stdout?.trim()) throw new Error('Expo returned no build record. Check the failed step above.');

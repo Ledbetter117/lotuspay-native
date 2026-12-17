@@ -15,4 +15,4 @@ Unacceptable behavior includes harassment, personal attacks, publishing private 
 
 ## Enforcement
 
-Maintainers may edit, close, or remove comments, issues, or pull requests that violate this Code of Conduct. Report concerns privately to the repository maintainers.
+Maintainers may edit, close, or remove comments, issues, or pull requests that violate this Code of Conduct. Report concerns privately via GitHub Private Advisories at [https://github.com/Ledbetter117/lotuspay-native/security/advisories/new](https://github.com/Ledbetter117/lotuspay-native/security/advisories/new).

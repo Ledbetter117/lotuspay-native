@@ -377,7 +377,7 @@ export const ShiftModal: React.FC<ShiftModalProps> = ({
                   aria-pressed={active}
                   onClick={() => setJobId(j.id)}
                   data-testid={`shift-job-chip-${j.id}`}
-                  className="touch-target inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold transition"
+                  className="touch-target inline-flex max-w-full items-center gap-2 break-words [overflow-wrap:anywhere] rounded-full border px-3.5 py-2 text-left text-xs font-semibold transition"
                   style={{
                     borderColor: active ? j.colorHex : 'var(--lotus-control-border)',
                     backgroundColor: active ? `${j.colorHex}1F` : 'var(--lotus-surface)',
@@ -385,17 +385,17 @@ export const ShiftModal: React.FC<ShiftModalProps> = ({
                   }}
                 >
                   <span
-                    className="h-3 w-3 rounded-full"
+                    className="h-3 w-3 shrink-0 rounded-full"
                     style={{ backgroundColor: j.colorHex }}
                     aria-hidden="true"
                   />
-                  {j.name}
+                  <span className="min-w-0 break-words [overflow-wrap:anywhere]">{j.name}</span>
                 </button>
               );
             })}
           </div>
           {selectedJob && selectedJob.payRules.length > 0 && (
-            <p className="mt-2 text-[11px]" style={{ color: 'var(--lotus-ink-muted)' }}>
+            <p className="mt-2 break-words [overflow-wrap:anywhere] text-[11px]" style={{ color: 'var(--lotus-ink-muted)' }}>
               Active rules on {selectedJob.name}:{' '}
               <strong>{selectedJob.payRules.map((r) => r.name).join(' · ')}</strong>
             </p>
@@ -646,14 +646,14 @@ export const ShiftModal: React.FC<ShiftModalProps> = ({
                 }
               }}
               placeholder="Add custom tag (e.g., Float, Call-back)"
-              className="lotus-input text-sm"
+              className="lotus-input"
               aria-label="Custom shift tag"
             />
             <button
               type="button"
               onClick={addCustomTag}
               aria-label="Add custom tag"
-              className="lotus-btn-secondary shrink-0 px-3 text-xs"
+              className="lotus-btn-secondary touch-target inline-flex shrink-0 items-center justify-center px-3 text-xs"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -670,8 +670,10 @@ export const ShiftModal: React.FC<ShiftModalProps> = ({
                     backgroundColor: 'var(--lotus-surface-muted)',
                   }}
                 >
-                  <span className="font-semibold">{t.label}</span>
-                  <div className="flex items-center gap-2">
+                  <span className="min-w-0 break-words [overflow-wrap:anywhere] font-semibold">
+                    {t.label}
+                  </span>
+                  <div className="flex shrink-0 items-center gap-2">
                     <label htmlFor={`tag-hrs-${t.key}`} className="text-[11px]" style={{ color: 'var(--lotus-ink-muted)' }}>
                       Hrs:
                     </label>
@@ -688,7 +690,7 @@ export const ShiftModal: React.FC<ShiftModalProps> = ({
                         )
                       }
                       placeholder="Full shift"
-                      className="lotus-input w-28 text-sm"
+                      className="lotus-input w-28"
                     />
                     <button
                       type="button"

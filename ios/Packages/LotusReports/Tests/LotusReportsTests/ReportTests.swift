@@ -1,3 +1,4 @@
+import Foundation
 import XCTest
 import PayCore
 import LotusData
@@ -123,6 +124,64 @@ final class ReportTests: XCTestCase {
         XCTAssertEqual(try ShiftEntry.eligibleMinutes("0"), 0)
         for input in ["1,200", "60m", "1500", "-1", "9223372036854775807"] {
             XCTAssertThrowsError(try ShiftEntry.eligibleMinutes(input), input)
+        }
+    }
+
+    func testSharedConformanceReportVectors() throws {
+        struct Suite: Decodable { let reportVectors: [Vec] }
+        struct Vec: Decodable {
+            let id: String
+            let finding: String
+            let fixturePath: String?
+            let basis: String
+            let onDate: String
+            let jobs: [PayJob]?
+            let shifts: [PayShift]?
+            let expectedGrossTotal: Int64
+            let expectedPaydays: [String]?
+            let expectedRows: [ExpectedRow]
+        }
+        struct ExpectedRow: Decodable {
+            let jobId: String
+            let gross: Int64
+            let forecast: Int64
+            let net: Int64?
+        }
+
+        let repoRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let vectorsURL = repoRoot.appendingPathComponent("conformance").appendingPathComponent("vectors.json")
+        let suite = try JSONDecoder().decode(Suite.self, from: Data(contentsOf: vectorsURL))
+        XCTAssertGreaterThanOrEqual(suite.reportVectors.count, 4)
+
+        for vec in suite.reportVectors {
+            var ledger = Ledger()
+            if let fixturePath = vec.fixturePath {
+                let fixtureURL = repoRoot.appendingPathComponent(fixturePath)
+                ledger = try Backup.decode(Backup.read(from: fixtureURL))
+            } else {
+                ledger.jobs = vec.jobs ?? []
+                ledger.shifts = vec.shifts ?? []
+            }
+            let basis: ReportBasis = vec.basis == "paid" ? .paid : (vec.basis == "earned" ? .earned : .period)
+            let onDate = try XCTUnwrap(PayrollDates.day(vec.onDate), vec.id)
+            let rows = LocalReports.rows(ledger, basis: basis, on: onDate)
+            XCTAssertEqual(LocalReports.grossTotal(rows), vec.expectedGrossTotal, "[\(vec.finding)] \(vec.id) grossTotal")
+            for exp in vec.expectedRows {
+                let row = try XCTUnwrap(rows.first(where: { $0.job.id == exp.jobId }), "[\(vec.finding)] \(vec.id) missing \(exp.jobId)")
+                XCTAssertEqual(row.gross, exp.gross, "[\(vec.finding)] \(vec.id) \(exp.jobId) gross")
+                XCTAssertEqual(row.forecast, exp.forecast, "[\(vec.finding)] \(vec.id) \(exp.jobId) forecast")
+                XCTAssertEqual(row.net, exp.net, "[\(vec.finding)] \(vec.id) \(exp.jobId) net")
+            }
+            if let expectedPaydays = vec.expectedPaydays {
+                let windows = PayrollDates.windows(ledger.jobs[0], basis: basis, on: onDate)
+                XCTAssertEqual(windows.map(\.payday), expectedPaydays, "[\(vec.finding)] \(vec.id) paydays")
+            }
         }
     }
 }

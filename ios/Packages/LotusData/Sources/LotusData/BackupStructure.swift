@@ -116,7 +116,7 @@ struct BackupStructure {
             guard consume(93) else { throw malformed }
         case 34:
             _ = try stringRange()
-        case 45, 48...57, 102, 116:
+        case 45, 48...57, 102, 110, 116:
             let start = index
             while index < bytes.count, ![9, 10, 13, 32, 44, 93, 125].contains(bytes[index]) { index += 1 }
             guard index - start <= 64 else { throw malformed }

@@ -1,12 +1,16 @@
 import type { OvertimePolicy } from './types';
 
+export const REFERENCE_STATE_TAX_YEAR = 2026;
+
 export interface UsStateInfo {
   code: string;
   name: string;
   defaultOvertimePolicy: OvertimePolicy;
-  /** Approximate reference state withholding rate in basis points for optional net estimates */
+  /** Approximate reference state withholding rate in basis points for optional net estimates (REFERENCE_STATE_TAX_YEAR) */
   referenceStateTaxBps: number;
   overtimeNote: string;
+  /** Explicit notice for states with statutory daily OT where LotusPay currently defaults to federal weekly flsa_40 */
+  dailyOvertimeNotice?: string;
 }
 
 const FLSA_NOTE =
@@ -30,6 +34,8 @@ export const US_STATES: readonly UsStateInfo[] = [
     defaultOvertimePolicy: 'flsa_40',
     referenceStateTaxBps: 0,
     overtimeNote: 'Alaska requires daily OT over 8h/day and weekly OT over 40h/week (unless covered by an exemption). No state income tax.',
+    dailyOvertimeNotice:
+      'Statutory daily-OT notice (AK): Alaska Statute § 23.10.060 includes daily overtime (>8h/day), but LotusPay currently defaults Alaska jobs to federal weekly FLSA (>40h/week). Verify daily overtime directly on your employer pay stub.',
   },
   { code: 'AZ', name: 'Arizona', defaultOvertimePolicy: 'flsa_40', referenceStateTaxBps: 250, overtimeNote: FLSA_NOTE },
   { code: 'AR', name: 'Arkansas', defaultOvertimePolicy: 'flsa_40', referenceStateTaxBps: 390, overtimeNote: FLSA_NOTE },
@@ -47,6 +53,8 @@ export const US_STATES: readonly UsStateInfo[] = [
     defaultOvertimePolicy: 'flsa_40',
     referenceStateTaxBps: 440,
     overtimeNote: 'Colorado COMPS Order: 1.5× over 40h/week or over 12h/day (or 12 consecutive hours).',
+    dailyOvertimeNotice:
+      'Statutory daily-OT notice (CO): Colorado COMPS Order requires 1.5× over 12h/day or 12 consecutive hours, but LotusPay currently defaults Colorado jobs to federal weekly FLSA (>40h/week). Verify shifts exceeding 12 hours directly against your pay stub.',
   },
   { code: 'CT', name: 'Connecticut', defaultOvertimePolicy: 'flsa_40', referenceStateTaxBps: 500, overtimeNote: FLSA_NOTE },
   { code: 'DE', name: 'Delaware', defaultOvertimePolicy: 'flsa_40', referenceStateTaxBps: 520, overtimeNote: FLSA_NOTE },
@@ -75,6 +83,8 @@ export const US_STATES: readonly UsStateInfo[] = [
     defaultOvertimePolicy: 'flsa_40',
     referenceStateTaxBps: 0,
     overtimeNote: 'Nevada follows FLSA >40h/week (plus daily >8h OT for lower-wage tiers). No state income tax.',
+    dailyOvertimeNotice:
+      'Statutory daily-OT notice (NV): Nevada NRS § 608.018 includes daily overtime (>8h/24h) for employees below 1.5× state minimum wage, but LotusPay currently defaults Nevada jobs to federal weekly FLSA (>40h/week). Verify applicable daily OT on your pay stub.',
   },
   { code: 'NH', name: 'New Hampshire', defaultOvertimePolicy: 'flsa_40', referenceStateTaxBps: 0, overtimeNote: `${FLSA_NOTE} No state wage income tax.` },
   { code: 'NJ', name: 'New Jersey', defaultOvertimePolicy: 'flsa_40', referenceStateTaxBps: 550, overtimeNote: FLSA_NOTE },

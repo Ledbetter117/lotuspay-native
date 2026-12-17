@@ -1,5 +1,8 @@
 # LotusPay — 2-Month ED Evaluation T&E Stress Test & Issue Ticket Register
 
+> **Archived Historical Snapshot — Superseded (`2026-12-13`):**
+> This report records a point-in-time **Web-only** T&E stress run executed on **2026-12-04** against the earlier `v1.0.0` browser PWA baseline. The `GO` verdict below applies solely to that 2026-12-04 Web-only snapshot and is **superseded** by the **2026-12-13 full-stack audit and remediation** covering the Web PWA, native iOS Swift packages and app, Windows EAS kit, release packaging, and CI gates. Do not treat this archived report as a current full-stack release sign-off.
+
 - **Date:** 2026-12-04
 - **Target Repo:** `lotuspay` (initial probe baseline `8b2c4a8`, closed at hardened release)
 - **Synthetic Source Calendars (Read-Only):** External synthetic ED shift-calendar simulation files (`sample_01_clean.gold.json`, `sample_05_clean.gold.json`, `sample_13_clean.gold.json`, `sample_17_clean.gold.json`)

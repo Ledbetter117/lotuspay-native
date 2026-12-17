@@ -248,6 +248,9 @@ body::before {
     padding: 0 12px;
     font-size: 1rem;
     width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
   }
 
   .lotus-input:focus {
@@ -264,6 +267,13 @@ body::before {
     min-height: 44px;
     min-width: 44px;
   }
+}
+
+/* LP-31: Enforce >= 16px on all form inputs/selects outside @layer components so Tailwind text-sm never triggers iOS Safari auto-zoom */
+input.lotus-input,
+select.lotus-input,
+textarea.lotus-input {
+  font-size: max(1rem, 16px);
 }
 
 button:focus-visible,
