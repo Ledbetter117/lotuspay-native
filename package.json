@@ -31,7 +31,7 @@
     "export:github-clean": "node scripts/export_clean_github_repo.mjs"
   },
   "dependencies": {
-    "@fontsource/inter": "^5.2.5",
+    "@fontsource/inter": "^5.3.2",
     "@fontsource/plus-jakarta-sans": "^5.2.5",
     "lucide-react": "^0.511.0",
     "react": "^19.1.0",
