@@ -965,6 +965,8 @@ export const ProfileSettingsTab: React.FC<ProfileSettingsTabProps> = ({
           {showDiagPreview && (
             <pre
               data-testid="diagnostics-preview"
+              tabIndex={0}
+              aria-label="Diagnostic summary preview"
               className="overflow-x-auto rounded-xl p-3 font-mono text-[11px] leading-relaxed"
               style={{
                 backgroundColor: 'var(--lotus-surface-muted)',

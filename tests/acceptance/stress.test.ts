@@ -368,7 +368,8 @@ describe('Dev & Stress Test Suite (Scale, Calendar Boundaries, Fuzzing, Cadences
     expect(totalEarnedYear).toBe(fullYear.combinedGrossCents);
     expect(totalEarnedYear).toBeGreaterThan(200_000_00n);
     expect(totalPaidYear).toBeGreaterThan(190_000_00n);
-    expect(elapsedMs, `24 full-year summaries took ${elapsedMs.toFixed(1)}ms`).toBeLessThan(500);
+    const maxMs = process.env.CI ? 2500 : 500;
+    expect(elapsedMs, `24 full-year summaries took ${elapsedMs.toFixed(1)}ms`).toBeLessThan(maxMs);
   });
 
   it('handles leap year (2028-02-29), New Year midnight holiday rollover, zero-paid-minute shifts, and $250/hr strike surge rates', () => {

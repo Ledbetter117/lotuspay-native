@@ -34,6 +34,7 @@ import {
 } from './engine';
 import {
   exportRawRescueBackup,
+  flushPendingStateSync,
   loadAppState,
   persistThemeHint,
   saveAppState,
@@ -278,6 +279,7 @@ export const App: React.FC = () => {
   const conflictPendingRef = useRef<boolean>(false);
   const mutationEpochRef = useRef<number>(0);
   const persistQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const pendingPersistRef = useRef<AppStateData | null>(null);
   const recordTsRef = useRef<number>(0);
   const [storageMode, setStorageMode] = useState<'indexeddb' | 'localstorage' | 'memory'>('indexeddb');
   const [readOnlyRecovery, setReadOnlyRecovery] = useState(false);
@@ -404,6 +406,7 @@ export const App: React.FC = () => {
             stateRef.current = res.state;
             confirmedRevisionRef.current = nextRev;
             mutationEpochRef.current += 1;
+            pendingPersistRef.current = null;
             recordTsRef.current = nextTs;
             readOnlyRecoveryRef.current = false;
             undoStackRef.current = [];
@@ -504,6 +507,23 @@ export const App: React.FC = () => {
     }
   }, [state?.theme]);
 
+  // Synchronous last-chance flush on pagehide if an async IDB save is still in flight during immediate reload/close
+  useEffect(() => {
+    const onPageHide = () => {
+      const pending = pendingPersistRef.current;
+      if (!pending || conflictPendingRef.current || readOnlyRecoveryRef.current) return;
+      const flushedRev = flushPendingStateSync(pending, confirmedRevisionRef.current);
+      if (flushedRev !== null) {
+        confirmedRevisionRef.current = Math.max(confirmedRevisionRef.current, flushedRev);
+        pendingPersistRef.current = null;
+      }
+    };
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      window.removeEventListener('pagehide', onPageHide);
+    };
+  }, []);
+
   // Scroll to top when switching top-level tabs (S3-Y7)
   const handleTabChange = useCallback((nextTab: TabId) => {
     setActiveTab(nextTab);
@@ -535,6 +555,7 @@ export const App: React.FC = () => {
       };
       const enqueuedEpoch = mutationEpochRef.current;
       stateRef.current = next;
+      pendingPersistRef.current = next;
       recordTsRef.current = Date.now();
       setState(next);
 
@@ -545,6 +566,7 @@ export const App: React.FC = () => {
           enqueuedEpoch !== mutationEpochRef.current ||
           readOnlyRecoveryRef.current
         ) {
+          if (pendingPersistRef.current === next) pendingPersistRef.current = null;
           return;
         }
 
@@ -556,6 +578,7 @@ export const App: React.FC = () => {
           // LP-47 + BLUE-NEW-01: Hold barrier until persisted latest state finishes reconciling
           conflictPendingRef.current = true;
           mutationEpochRef.current += 1;
+          pendingPersistRef.current = null;
           try {
             const latest = await loadAppState();
             stateRef.current = latest.state;
@@ -606,6 +629,9 @@ export const App: React.FC = () => {
           }
           setStorageWarning(null);
         }
+        if (pendingPersistRef.current === next) {
+          pendingPersistRef.current = null;
+        }
       };
 
       persistQueueRef.current = persistQueueRef.current.then(step, step);
@@ -651,6 +677,7 @@ export const App: React.FC = () => {
       stateRef.current = committed;
       confirmedRevisionRef.current = committed.revision ?? 0;
       mutationEpochRef.current += 1;
+      pendingPersistRef.current = null;
       conflictPendingRef.current = false;
       recordTsRef.current = res.recordTimestamp ?? Date.now();
       readOnlyRecoveryRef.current = false;
@@ -1036,6 +1063,7 @@ export const App: React.FC = () => {
     stateRef.current = empty;
     confirmedRevisionRef.current = saveResult.revision ?? empty.revision ?? 0;
     mutationEpochRef.current += 1;
+    pendingPersistRef.current = null;
     conflictPendingRef.current = false;
     recordTsRef.current = Date.now();
     readOnlyRecoveryRef.current = false;
@@ -1068,6 +1096,7 @@ export const App: React.FC = () => {
     stateRef.current = empty;
     confirmedRevisionRef.current = saveResult.revision ?? empty.revision ?? 0;
     mutationEpochRef.current += 1;
+    pendingPersistRef.current = null;
     conflictPendingRef.current = false;
     recordTsRef.current = Date.now();
     readOnlyRecoveryRef.current = false;

@@ -553,6 +553,57 @@ export function saveAppState(
 }
 
 /**
+ * Synchronous last-chance localStorage flush for `pagehide` when an async IndexedDB write is still
+ * in flight during an immediate reload/tab close. Respects LP-07 (never overwrites corrupt JSON),
+ * LP-08 (never deletes existing LS on quota error), LP-09 (never clobbers a newer wipe tombstone),
+ * and LP-47 (never clobbers a newer revision saved by another tab).
+ */
+export function flushPendingStateSync(
+  state: AppStateData,
+  expectedBaseRevision: number
+): number | null {
+  const wipedRaw = safeLocalStorageGet(LS_WIPED_MARKER_KEY);
+  if (wipedRaw !== null) {
+    const wipedRev = Number(wipedRaw);
+    if (Number.isFinite(wipedRev) && wipedRev > expectedBaseRevision) {
+      return null;
+    }
+  }
+
+  let lsRev = -1;
+  const lsRaw = safeLocalStorageGet(LS_FALLBACK_KEY);
+  if (lsRaw !== null) {
+    try {
+      const parsed: unknown = JSON.parse(lsRaw);
+      deserializeAppState(parsed);
+      lsRev = recordVersionScore(parsed).rev;
+    } catch {
+      return null;
+    }
+    if (lsRev > expectedBaseRevision) {
+      return null;
+    }
+  }
+
+  const monotonicRev = Math.max(state.revision ?? 0, lsRev + 1);
+  const stateToSave: AppStateData =
+    monotonicRev === state.revision ? state : { ...state, revision: monotonicRev };
+
+  const parsedCheck = appStateJsonSchema.safeParse(serializeAppState(stateToSave));
+  if (!parsedCheck.success) return null;
+
+  const serialized = parsedCheck.data;
+  persistThemeHint(stateToSave.theme);
+  const lsOk = safeLocalStorageSet(LS_FALLBACK_KEY, JSON.stringify(serialized), false);
+  if (!lsOk) return null;
+
+  if (stateToSave.jobs.length > 0 || stateToSave.shifts.length > 0 || stateToSave.isDemoData) {
+    safeLocalStorageRemove(LS_WIPED_MARKER_KEY);
+  }
+  return serialized.revision ?? monotonicRev;
+}
+
+/**
  * LP-09: Atomic in-place wipe with explicit tombstone.
  * Never deletes IDB/LS before writing the empty record, so another open tab's `storage` event
  * never sees an empty browser and never resurrects Demo Week ($1,494.75).

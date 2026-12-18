@@ -39,7 +39,7 @@ declare global {
 
 if (import.meta.env.PROD && !isNativeShell && 'serviceWorker' in navigator) {
   window.__lotusSwRegState = 'pending';
-  window.addEventListener('load', () => {
+  const registerSw = () => {
     const swUrl = new URL('sw.js', document.baseURI).href;
     navigator.serviceWorker
       .register(swUrl)
@@ -51,7 +51,12 @@ if (import.meta.env.PROD && !isNativeShell && 'serviceWorker' in navigator) {
         window.__lotusSwRegState = 'failed';
         window.dispatchEvent(new Event('lotuspay:sw-status-change'));
       });
-  });
+  };
+  if (document.readyState === 'complete') {
+    registerSw();
+  } else {
+    window.addEventListener('load', registerSw, { once: true });
+  }
 } else if (typeof window !== 'undefined') {
   window.__lotusSwRegState = 'unsupported';
 }
