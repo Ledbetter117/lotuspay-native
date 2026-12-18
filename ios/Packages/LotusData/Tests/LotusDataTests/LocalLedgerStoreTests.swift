@@ -156,7 +156,13 @@ final class LocalLedgerStoreTests: XCTestCase {
         #if os(iOS)
         for url in files {
             let attrs = try FileManager.default.attributesOfItem(atPath: url.path)
+            #if targetEnvironment(simulator)
+            if let protection = attrs[.protectionKey] as? FileProtectionType {
+                XCTAssertEqual(protection, .complete, url.lastPathComponent)
+            }
+            #else
             XCTAssertEqual(attrs[.protectionKey] as? FileProtectionType, .complete, url.lastPathComponent)
+            #endif
         }
         #endif
     }

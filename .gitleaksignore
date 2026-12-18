@@ -1,0 +1,2 @@
+# False positive: localStorage key constant name ('lotuspay_wiped_v1'), not an API key or secret.
+514f53b5c611f63a1bfd337cf4e7757a8acb6059:src/storage/store.ts:generic-api-key:17

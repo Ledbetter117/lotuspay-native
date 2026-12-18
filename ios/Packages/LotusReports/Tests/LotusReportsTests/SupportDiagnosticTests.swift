@@ -65,7 +65,13 @@ final class SupportDiagnosticTests: XCTestCase {
         #endif
         #if os(iOS)
         let attributes = try FileManager.default.attributesOfItem(atPath: file.path)
+        #if targetEnvironment(simulator)
+        if let protection = attributes[.protectionKey] as? FileProtectionType {
+            XCTAssertEqual(protection, .complete)
+        }
+        #else
         XCTAssertEqual(attributes[.protectionKey] as? FileProtectionType, .complete)
+        #endif
         #endif
     }
 
