@@ -125,7 +125,7 @@ struct JobEditor: View {
                         PayRuleForm(rule: $draft.payRules[i])
                     }
                 }.onDelete { draft.payRules.remove(atOffsets: $0) }
-                Menu("Add differential or pay rule") {
+                Menu {
                     ForEach(DifferentialPreset.all, id: \.id) { preset in
                         Button(preset.title) {
                             draft.payRules.append(preset.rule(id: UUID().uuidString, effectiveDate: min("2020-01-01", PayrollDates.today())))
@@ -136,6 +136,10 @@ struct JobEditor: View {
                         rule.effectiveDate = min("2020-01-01", PayrollDates.today())
                         draft.payRules.append(rule)
                     }
+                } label: {
+                    Text("Add differential or pay rule")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
                 }.disabled(draft.payRules.count >= 60).accessibilityIdentifier("addDifferential")
             } header: {
                 Text("Differentials and pay rules")
@@ -143,7 +147,8 @@ struct JobEditor: View {
                 Text("Pick a named differential, then tap it to enter the amount. Swipe left on a rule to remove it.")
             }
             if let error { Text(error).foregroundStyle(.red).accessibilityLabel("Error: \(error)") }
-        }.navigationTitle(existing ? "Edit job" : "Add job")
+        }.scrollDismissesKeyboard(.interactively)
+        .navigationTitle(existing ? "Edit job" : "Add job")
         .petalChrome()
         .alert("Can’t save this job yet", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             Button("OK") { error = nil }

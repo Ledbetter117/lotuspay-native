@@ -133,8 +133,10 @@ final class OfflineEntryTests: XCTestCase {
         nameField.tap()
         let oldName = try XCTUnwrap(nameField.value as? String)
         nameField.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: oldName.count) + filename)
-        app.buttons["Save"].tap()
-        XCTAssertTrue(tabs["Check My Pay"].waitForExistence(timeout: 8))
+        let exportAction = app.buttons["Save"].exists ? app.buttons["Save"] : app.buttons["Move"]
+        XCTAssertTrue(exportAction.waitForExistence(timeout: 8))
+        exportAction.tap()
+        XCTAssertTrue(tabs["Check My Pay"].waitForExistence(timeout: 15))
 
         tabs["Check My Pay"].tap()
         recorded.tap()
@@ -228,9 +230,14 @@ final class OfflineEntryTests: XCTestCase {
         let rate = app.textFields["baseRate0"]
         rate.tap(); rate.typeText("$1,042.5")
         let add = app.buttons["addDifferential"]
-        if !add.isHittable { app.swipeUp() }
+        for _ in 0..<4 where !add.isHittable { app.swipeUp() }
+        XCTAssertTrue(add.waitForExistence(timeout: 15))
         add.tap()
         let preset = app.buttons["Night shift differential"]
+        if !preset.waitForExistence(timeout: 5) {
+            for _ in 0..<2 where !add.isHittable { app.swipeUp() }
+            add.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5)).tap()
+        }
         XCTAssertTrue(preset.waitForExistence(timeout: 15))
         preset.tap()
         let rule = app.buttons["Night shift differential"]

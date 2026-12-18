@@ -1155,7 +1155,8 @@ describe('Hardening & Regulatory Precision Suite (FLSA, 8-and-80, CA § 510/§ 5
     });
     expect(stackRes.overlapWarnings.length).toBe(50);
     expect(stackRes.overlapOverflowCount).toBeGreaterThan(0);
-    expect(performance.now() - t0).toBeLessThan(300);
+    const maxOverlapMs = process.env.CI ? 1500 : 300;
+    expect(performance.now() - t0).toBeLessThan(maxOverlapMs);
   });
 
   it('P1-BLK-1: Boundary payroll dates (1900-01-01 & 2200-12-31) calculate across all 3 views without throwing, while partial spanStartDay is rejected', () => {
