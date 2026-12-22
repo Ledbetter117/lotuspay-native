@@ -7,6 +7,7 @@ import {
   LifeBuoy,
   Lock,
   Palette,
+  QrCode,
   RefreshCw,
   Smartphone,
   Trash2,
@@ -47,6 +48,8 @@ interface ProfileSettingsTabProps {
   onImportBackup: (jsonText: string) => Promise<boolean>;
   onLoadDemo: () => Promise<boolean>;
   onWipeAllData: () => Promise<boolean>;
+  onOpenShareModal: () => void;
+  onOpenInstallGuide: () => void;
 }
 
 const FILING_SUGGESTED_FED_BPS: Record<NetProfile['filingStatus'], { label: string; bps: number }> = {
@@ -126,6 +129,8 @@ export const ProfileSettingsTab: React.FC<ProfileSettingsTabProps> = ({
   onImportBackup,
   onLoadDemo,
   onWipeAllData,
+  onOpenShareModal,
+  onOpenInstallGuide,
 }) => {
   const [confirmWipe, setConfirmWipe] = useState(false);
   const [importError, setImportError] = useState('');
@@ -259,6 +264,45 @@ export const ProfileSettingsTab: React.FC<ProfileSettingsTabProps> = ({
 
   return (
     <div className="space-y-5">
+      {/* 0. Nurse-to-Nurse Breakroom Share & iPhone Home Screen Guide */}
+      <section className="lotus-card space-y-3.5 p-5" data-testid="profile-share-app-card">
+        <div className="flex items-start gap-2.5">
+          <QrCode
+            className="mt-0.5 h-5 w-5 shrink-0"
+            style={{ color: 'var(--lotus-primary)' }}
+            aria-hidden="true"
+          />
+          <div>
+            <h2 className="font-display text-lg font-bold">Share LotusPay With Another Nurse</h2>
+            <p className="mt-0.5 text-xs leading-relaxed" style={{ color: 'var(--lotus-ink-muted)' }}>
+              Show a scannable QR code across the breakroom table or send the link by AirDrop or
+              text. Works offline and shares only the blank app link — never your shifts,
+              hospitals, or pay rates.
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2.5">
+          <button
+            type="button"
+            onClick={onOpenShareModal}
+            data-testid="profile-share-app-btn"
+            className="lotus-btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-xs"
+          >
+            <QrCode className="h-4 w-4 shrink-0" aria-hidden="true" />
+            Share App (QR Code)
+          </button>
+          <button
+            type="button"
+            onClick={onOpenInstallGuide}
+            data-testid="profile-install-guide-btn"
+            className="lotus-btn-secondary inline-flex items-center gap-2 px-4 py-2.5 text-xs"
+          >
+            <Smartphone className="h-4 w-4 shrink-0" aria-hidden="true" />
+            iPhone Home Screen Steps
+          </button>
+        </div>
+      </section>
+
       {/* 1. Botanical Lotus Theme Gallery */}
       <section className="lotus-card p-5">
         <div className="flex items-center gap-2">

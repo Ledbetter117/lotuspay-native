@@ -15,9 +15,9 @@ LotusPay is an offline-first, personal nursing shift-pay estimator with **zero b
 - Once installed and cached by the Service Worker, LotusPay runs offline without contacting GitHub Pages. No shift or paycheck data is ever sent to GitHub.
 
 ## 3. Optional Cloud Build Tooling (Windows-to-iPhone Expo EAS)
-- Optional Windows-to-iPhone builds (`docs/WINDOWS-IPHONE.md`) run on your own private Expo account and use hosted Apple build infrastructure.
+- Optional Windows-to-iPhone builds ([docs/WINDOWS-IPHONE.md](docs/WINDOWS-IPHONE.md)) run on your own private Expo account and use hosted Apple build infrastructure.
 - Those builds process repository source files, your Apple signing credentials/team identifiers, and (for ad hoc builds) registered test device UDIDs strictly within your own Expo/Apple accounts — never your personal shift or paycheck ledger. Turn **Unauthenticated access to internal builds** OFF in your Expo project settings and never publish personal-signed ad hoc `.ipa` binaries publicly.
 
 ## 4. Voluntary Support Diagnostics & Crash Reports (`.ips`)
 - **Support Summaries:** Copy/Share support diagnostics are user-initiated and designed to exclude employer names, pay rates, shift notes, and dollar amounts (emitting closed-enum error codes and basic app/storage metadata only). Review all text before sharing.
-- **Apple `.ips` Crash Logs & Bug Reports:** If you voluntarily share an iOS `.ips` crash report or open a private advisory at `https://github.com/Ledbetter117/lotuspay-native/security/advisories/new`, crash logs contain system/process metadata only. Never attach full LotusPay JSON backups to public issues, because full JSON backups contain your shift and pay ledger.
+- **Apple `.ips` Crash Logs & Bug Reports:** If you voluntarily share an iOS `.ips` crash report or open a private advisory at [https://github.com/Ledbetter117/lotuspay-native/security/advisories/new](https://github.com/Ledbetter117/lotuspay-native/security/advisories/new), crash logs contain system/process metadata only. Never attach full LotusPay JSON backups to public issues, because full JSON backups contain your shift and pay ledger.

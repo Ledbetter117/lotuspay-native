@@ -13,6 +13,7 @@ struct OverviewView: View {
     @State private var displayedKey: ReportKey?
     @State private var overlaps: [String] = []
     @State private var edit: PayShift?
+    @State private var showingShareQR = false
 
     var body: some View {
         List {
@@ -80,6 +81,19 @@ struct OverviewView: View {
         }
         .petalChrome()
         .navigationTitle("LotusPay")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    showingShareQR = true
+                } label: {
+                    Label("Share App", systemImage: "qrcode")
+                }
+                .accessibilityIdentifier("overviewShareQRButton")
+            }
+        }
+        .sheet(isPresented: $showingShareQR) {
+            ShareLotusPayQRSheet()
+        }
         .task(id: key) {
             let snapshot = book.ledger, requested = key
             let date = PayrollDates.day(requested.asOf) ?? Date()

@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="assets/social-banner.png" alt="LotusPay v1.1.0 — Offline-First Multi-Employer Nursing Pay Planner" width="100%" />
+  <img src="assets/social-banner.png" alt="LotusPay v1.1.0: Offline-First Multi-Employer Nursing Pay Planner" width="100%" />
 </div>
 
 <br />
@@ -7,22 +7,39 @@
 <div align="center">
   <img src="assets/lotus-icon.svg" alt="LotusPay branding emblem" width="76" height="76" />
   <h1>LotusPay</h1>
-  <p><strong>Offline-first shift pay planner for nurses working across multiple hospitals and agencies.</strong><br />Install straight to your iPhone Home Screen from GitHub Pages in Safari (zero sideloading, zero accounts, zero cloud) — or build the standalone native SwiftUI iOS edition.</p>
-
-  <!-- status:begin checked=2026-12-16 state=release-candidate-v1.1.0 -->
-  <p><sub>Verified 2026-12-16 · v1.1.0 · TypeScript · React · Swift · IndexedDB · BigInt integer cents · 99 Vitest · 23 Chromium Playwright · 66 portable Swift · 34 Python verifiers · 20 precached PWA URLs · MIT + SIL OFL-1.1</sub></p>
-  <!-- status:end -->
+  <p><strong>Offline-first shift pay planner for nurses working across multiple hospitals and agencies.</strong><br />Save straight to your iPhone Home Screen in Safari (no App Store, no account, no cloud), or build the standalone native SwiftUI iOS edition.</p>
 </div>
 
-## Install directly on iPhone (Zero Sideloading)
+## Install on iPhone in 15 Seconds (No App Store, No Account, Free)
 
-Once GitHub Pages is enabled (**Settings → Pages → GitHub Actions**), LotusPay deploys automatically via [`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml):
+<table>
+  <tr>
+    <td align="center" width="230">
+      <a href="https://ledbetter117.github.io/lotuspay-native/?install=1">
+        <img src="assets/install-qr.png" alt="Scan with iPhone Camera to open LotusPay in Safari" width="196" height="196" />
+      </a>
+      <br />
+      <sub><strong>Point your iPhone Camera here</strong></sub>
+    </td>
+    <td valign="middle">
+      <p>
+        <a href="https://ledbetter117.github.io/lotuspay-native/?install=1"><strong>👉 Open LotusPay on iPhone or Computer (<code>ledbetter117.github.io/lotuspay-native</code>)</strong></a>
+      </p>
+      <ol>
+        <li>Scan the QR code with your <strong>iPhone Camera</strong> (or tap the link above in <strong>iPhone Safari</strong>).</li>
+        <li>Tap <strong>Share</strong> (square with an up arrow) &rarr; <strong>Add to Home Screen</strong> &rarr; <strong>Add</strong>.</li>
+        <li>Open <strong>LotusPay</strong> from your Home Screen. It runs full-screen and works 100% offline on shift, even in Airplane Mode.</li>
+      </ol>
+      <p><sub>Already opened it? Tap <strong>Share App</strong> at the top of LotusPay to show your QR code to another nurse across the breakroom table. <a href="docs/IPHONE-INSTALL-GUIDE.md">Full iPhone install &amp; backup guide</a></sub></p>
+    </td>
+  </tr>
+</table>
 
-1. Open the hosted GitHub Pages URL (`https://ledbetter117.github.io/lotuspay-native/`) in **iPhone Safari**.
-2. Tap **Share** → **Add to Home Screen** → **Add**.
-3. Launch **LotusPay** from your Home Screen — runs full-screen, standalone, and `100%` offline (even in Airplane Mode). [Full iPhone install & backup guide](docs/IPHONE-INSTALL-GUIDE.md)
-
-*(Optional native SwiftUI `.ipa` edition: `ios/` includes the full SwiftUI app + `PayCore`/`LotusData`/`LotusReports` packages and optional Windows/Expo EAS tooling in [docs/WINDOWS-IPHONE.md](docs/WINDOWS-IPHONE.md).)*
+<div align="center">
+  <!-- status:begin checked=2026-12-22 state=live-v1.1.0 -->
+  <p><sub>Verified 2026-12-22 · v1.1.0 · TypeScript · React · Swift · IndexedDB · BigInt integer cents · 102 Vitest · 25 Chromium Playwright · 73 Swift package + 10 XCUITest · 34 Python verifiers · 20 precached PWA URLs · MIT + SIL OFL-1.1</sub></p>
+  <!-- status:end -->
+</div>
 
 ## Walkthrough & iPhone screens (`v1.1.0`)
 
@@ -33,7 +50,7 @@ Once GitHub Pages is enabled (**Settings → Pages → GitHub Actions**), LotusP
   <img src="assets/screen-check-pay.png" alt="LotusPay Check My Pay discrepancy view" width="205" />
 </div>
 
-LotusPay tracks shift differentials, overtime rules, and expected gross pay across separate hospitals and staffing agencies on a single phone. All shift logs, pay rates, and pay-stub checks stay locally on the device in IndexedDB with zero accounts, zero cloud sync, and zero telemetry.
+LotusPay tracks shift differentials, overtime rules, and expected gross pay when you juggle a staff hospital job alongside PRN or agency shifts. Your shift logs, hourly rates, and pay-stub comparisons stay on your phone in IndexedDB (or Core Data in the native SwiftUI build). Nothing leaves the device: no accounts, no cloud sync, and no analytics.
 
 <details>
 <summary>Preview additional themes (Lavender Lotus and Jade Pond)</summary>
@@ -45,48 +62,40 @@ LotusPay tracks shift differentials, overtime rules, and expected gross pay acro
 
 </details>
 
-## What you want to inspect
+## Quick links
 
-| If you want to inspect | Start here |
+| What you want to do | Where to go |
 | :--- | :--- |
-| Try in a desktop browser or install on an iPhone Home Screen | [Browser & iPhone guide](docs/IPHONE-INSTALL-GUIDE.md) |
-| Package the standalone SwiftUI app for a registered iPhone | [iPhone source and signed installation](docs/IOS-NATIVE-PACKAGING.md) |
-| Automated pay-math, browser, and accessibility scripts | [Package scripts](package.json) |
-| Security posture, privacy policy, data boundary, and release history | [Privacy policy](PRIVACY.md) · [Security policy](SECURITY.md) · [Changelog](CHANGELOG.md) |
+| Open the live app or save it to an iPhone Home Screen | [Live Web App](https://ledbetter117.github.io/lotuspay-native/?install=1) · [iPhone install & backup guide](docs/IPHONE-INSTALL-GUIDE.md) |
+| Build the standalone native SwiftUI `.ipa` for a registered iPhone | [iOS native packaging](docs/IOS-NATIVE-PACKAGING.md) · [Windows-to-iPhone guide](docs/WINDOWS-IPHONE.md) |
+| Run the pay-math, browser, and accessibility test suites | [Package scripts](package.json) |
+| Review privacy boundaries, security reporting, and release history | [Privacy policy](PRIVACY.md) · [Security policy](SECURITY.md) · [Changelog](CHANGELOG.md) |
 
-## Core capabilities
+## What LotusPay handles
 
-- Multi-employer pay profiles keeping staff hospital, PRN, and agency base-rate histories (including mid-period raises), pay periods, paydays, and optional shared-employer overtime pooling separate.
-- Shift differential and premium modeling covering time-of-day windows, continuous weekend spans (`Fri 19:00` to `Mon 07:00`), charge and flip pay, holiday calendars, unpaid meal breaks, and spring-forward / fall-back daylight-saving shifts.
-- Pure `BigInt` integer-cent payroll math (`ROUND_HALF_UP`) implementing FLSA weighted regular-rate overtime (`29 CFR § 778.207`), FLSA Hospital 8-and-80 overtime (`FLSA § 7(j)`), and California daily and 7th-day overtime (`CA Labor Code § 510`, including the `§ 556` exemption and `Alvarado` flat-sum regular-rate logic).
-- Cash-flow clarity separating shifts worked (`Earned / Mo`) from paydays (`Paid / Mo`), paired with **Check My Pay** to compare an actual pay stub against expected totals with ranked likely discrepancy causes without altering saved shifts.
-- Local-first durability via IndexedDB with a `localStorage` mirror, monotonic cross-tab revision sync, JSON backup and restore, read-only recovery mode on storage failure, zero-pay-data support diagnostics, and four high-contrast themes (`Lotus Dawn`, `Lavender Lotus`, `Jade Pond`, and night-shift `Moonlit Lotus`).
+- **Separate pay profiles per job:** Keep staff hospital, PRN, and travel or local agency rate histories (including mid-period raises), pay periods, paydays, and shared-employer overtime pools independent.
+- **Real hospital differentials:** Configure time-of-day windows, continuous weekend spans (`Fri 19:00` to `Mon 07:00`), charge and flip premiums, holiday calendars, unpaid meal breaks, and spring-forward / fall-back daylight-saving shifts.
+- **Exact `BigInt` integer-cent overtime math (`ROUND_HALF_UP`):** Supports FLSA weighted regular-rate overtime (`29 CFR § 778.207`), FLSA Hospital 8-and-80 (`FLSA § 7(j)`), and California daily and 7th-day overtime (`CA Labor Code § 510`, `§ 556`, and *Alvarado* flat-sum bonus regular-rate rules).
+- **Earned vs. Paid cash-flow views & Check My Pay:** Separate shifts worked in a month (`Earned / Mo`) from checks actually hitting your bank (`Paid / Mo`). Enter your real pay-stub gross in **Check My Pay** to spot likely missing differentials or meal deductions without touching your saved shifts.
+- **Offline durability & breakroom sharing:** Uses IndexedDB with a `localStorage` mirror, cross-tab revision barriers, JSON backup/restore, non-destructive read-only recovery on corrupt storage, zero-pay-data support diagnostics, offline in-app QR sharing, and four WCAG 2.2 AA themes (`Lotus Dawn`, `Lavender Lotus`, `Jade Pond`, and `Moonlit Lotus` dark mode for 3 a.m. charting).
 
 ## Automated verification gates
 
 | Gate | Where it runs / tool | What it checks |
 | :--- | :--- | :--- |
-| Secret, notices & invariant hygiene | GitHub Actions CI (`pr-guard.yml`: Gitleaks + commit-email / `Info.plist` / CSP / `BigInt` / `ios/` checks) | Checks for leaked tokens, `@gmail.com`/noreply commit metadata, `ITSAppUsesNonExemptEncryption=false`, `notices:check` runtime license allowlist, offline CSP rules, floating-point currency regressions, and forbidden `ios/` outbound-network/commercial/secret artifacts on push/PR |
-| Static type safety | Local & CI (`tsc --noEmit`) | Full TypeScript strict-mode check across pay engine and UI |
-| Pay-math, conformance & stress suite | `99` Vitest tests across `8` files (including shared `conformance/vectors.json`) | FLSA weighted OT, 8-and-80, CA daily/7th-day/§ 556/*Alvarado*, AK/CO/NV statutory daily-OT notices, DST shifts, mid-period raises, and TypeScript↔Swift parity vectors |
-| Browser end-to-end | `3` Playwright E2E specs (`23` Chromium phone + desktop runs; `12` WebKit `390×844` runs verified 2026-12-13) | Offline reload (`20` precached URLs incl. `OFL-1.1.txt`, `THIRD-PARTY-NOTICES.txt`, `PRIVACY.txt`), in-app disclaimers & Safari 7-day ITP notice, shift logging, break/tag/rate boundaries, employer pooling, multi-tab conflict barriers, read-only recovery, paycheck variance, and theme persistence |
-| Accessibility | Local & CI (`@axe-core/playwright`) | Automated WCAG 2.2 AA contrast and landmark scans across all four themes |
-| Portable Swift & Python verifiers | `66` portable Swift tests + `34` Python verifier tests | Swift `PayCore`/`LotusData`/`LotusReports` (including `conformance/vectors.json`), `swiftc -frontend -parse` on `LotusPayApp`/`LotusPayUITests`, iOS artifact/USB preflight, `Info.plist` export flag, notices allowlist, deterministic `SOURCE_DATE_EPOCH` release ZIPs, and clean-export sentinels |
+| Secret, notices & invariant hygiene | GitHub Actions CI (`pr-guard.yml`: Gitleaks + commit-email / `Info.plist` / CSP / `BigInt` / `ios/` checks) | Blocks leaked tokens, `@gmail.com`/non-noreply owner commit metadata, missing `ITSAppUsesNonExemptEncryption=false`, `notices:check` license drift, external network calls, floating-point currency math, and forbidden `ios/` networking or commercial SDK tokens |
+| Static type safety | Local & CI (`tsc --noEmit`) | Full TypeScript strict-mode compilation across pay engine, QR generator, storage, and UI |
+| Pay-math, QR, conformance & stress suite | `102` Vitest tests across `9` files (including `conformance/vectors.json` and ISO/IEC 18004 QR decoder checks) | FLSA weighted OT, 8-and-80, CA daily/7th-day/§ 556/*Alvarado*, AK/CO/NV statutory daily-OT notices, DST shifts, mid-period raises, TypeScript↔Swift parity vectors, and Reed-Solomon QR matrix/PNG decoding |
+| Browser end-to-end | `3` Playwright E2E specs (`25` Chromium phone + desktop runs; `12` WebKit `390×844` runs) | Offline reload (`20` precached URLs incl. `OFL-1.1.txt`, `THIRD-PARTY-NOTICES.txt`, `PRIVACY.txt`), `?install=1` Safari guide, offline `Share App` QR modal, shift logging, break/tag/rate boundaries, employer pooling, multi-tab conflict barriers, read-only recovery, and paycheck variance |
+| Accessibility | Local & CI (`@axe-core/playwright`) | Automated WCAG 2.2 AA contrast, focus-trap, and landmark scans across all four themes and modals |
+| Native Swift, iOS Simulator & Python verifiers | `73` Swift package tests + `10` iOS Simulator XCUITests (`ios-simulator.yml`) + `34` Python verifier tests | Swift `PayCore`/`LotusData`/`LotusReports`, `Release generic/platform=iOS` unsigned device archive, booted iPhone 16 Simulator XCUITests, `Info.plist` export flag, notices allowlist, deterministic `SOURCE_DATE_EPOCH` release ZIPs, and clean-export sentinels |
 
-## What was verified, what failed first, and what remains unverified
+## Verification record & remaining hardware checks
 
-- **Verified on Windows (2026-12-16, current snapshot):** `npm run notices:check`, strict TypeScript compilation (`tsc --noEmit`), `99` Vitest tests across `8` files (including shared `conformance/vectors.json`), `23` Chromium Playwright runs across `3` E2E specs (phone `390×844` + desktop `1280×800`, offline reload with `20` precached URLs, fault canaries, WCAG 2.2 AA scans, and in-app disclaimers/Safari ITP notice), `66` portable Swift package tests + `swiftc -frontend -parse` across `ios/LotusPayApp` & `ios/LotusPayUITests`, `34` Python verifier tests (`12` iOS artifact + `12` USB install + `10` packaging/Sentinel/determinism/notices), and byte-reproducible `SOURCE_DATE_EPOCH` `lotuspay-v1.1.0-iphone-pwa.zip` checksum packaging.
-- **Verified on local macOS / Xcode 26.6 / iOS 26.5 Simulator (post-hardening `v1.1.0` snapshot including `ProfileView.swift`, `Info.plist`, and `io.github.ledbetter117.lotuspay` bundle-ID updates):** `73/73` Swift tests (`22/22` `PayCoreTests`, `20/20` `LotusDataTests` including `7/7` Darwin Core Data tests with `LotusPay1 → LotusPay2` migration, and `31/31` `LotusReportsTests`), `Release generic/platform=iOS` Archive (`ARCHIVE SUCCEEDED`), `6/7` Simulator Core Data (`FileProtectionType.complete` xattrs are not simulated on host APFS), `10/10` native SwiftUI XCUITests (`OfflineEntryTests`), and `12/12` WebKit `390×844` iPhone Safari Playwright runs (verified 2026-12-13).
-- **What failed first (caught in pre-release audits):** Early draft documentation mis-cited California daily overtime under `§ 556` instead of `CA Labor Code § 510` (fixed to cite `§ 510` alongside `§ 556` and *Alvarado*). Pre-release hardening also replaced real-hospital test strings across source and tests with synthetic names, moved the iOS bundle ID off RFC 6762 `.local` to `io.github.ledbetter117.lotuspay`, added `THIRD-PARTY-NOTICES.txt` + `PRIVACY.txt` to the offline precache manifest (`18 → 20` URLs), pinned all GitHub Action references to 40-character commit SHAs, and scoped workflow permissions to job-level least privilege.
-- **Not yet verified (explicitly unverified):** GitHub Actions `macos-15` CI execution of `ios-simulator.yml` after pushing to a live remote; physical iPhone hardware checks (`ios/DEVICE-CHECK.md`, on-device `FileProtectionType.complete` enforcement, real iPhone Safari Home Screen install over HTTPS, and signed `.ipa` install/upgrade); and live GitHub remote/Pages deployment (`0` remotes pushed locally).
-
-## Open the browser edition
-
-LotusPay runs directly in any modern desktop or mobile browser over HTTPS with zero install, or installs as an offline iPhone Home Screen app (see [docs/IPHONE-INSTALL-GUIDE.md](docs/IPHONE-INSTALL-GUIDE.md)):
-
-1. **Desktop preview (zero install):** Open the hosted HTTPS URL in Chrome, Edge, Firefox, or Safari to inspect shift profiles, differentials, and Check My Pay directly.
-2. **iPhone Home Screen install:** Open the hosted HTTPS URL in iPhone Safari, tap **Share**, then **Add to Home Screen**, then **Add**.
-3. **Offline launch:** Launch **LotusPay** from the Home Screen. The stamped Service Worker caches the app shell for offline use.
+- **Verified locally on Windows & in GitHub Actions CI (`2026-12-22`):** `npm run notices:check`, strict TypeScript compilation (`tsc --noEmit`), `102` Vitest tests across `9` files, `25` Chromium Playwright E2E + WCAG 2.2 AA runs across phone (`390×844`) and desktop (`1280×800`), `66` portable Swift tests + `swiftc -frontend -parse` on Windows, `34` Python verifier tests, and byte-reproducible `SOURCE_DATE_EPOCH` `lotuspay-v1.1.0-iphone-pwa.zip` checksum packaging.
+- **Verified on GitHub Actions `macos-15` & live GitHub Pages (`Ledbetter117/lotuspay-native`):** Hosted `macos-15` `ios-simulator.yml` and `Guard 3b` runs verify `73/73` Swift package tests (`PayCoreTests`, `LotusDataTests` including Core Data `LotusPay1 → LotusPay2` migration, and `LotusReportsTests`), `Release generic/platform=iOS` unsigned archive inspection, and `10/10` booted iPhone 16 Simulator XCUITests (`OfflineEntryTests`) with video and launch capture. `deploy-pages.yml` publishes the static HTTPS PWA to [https://ledbetter117.github.io/lotuspay-native/](https://ledbetter117.github.io/lotuspay-native/).
+- **What failed first (caught during pre-release and CI audits):** Early draft documentation mis-cited California daily overtime under `§ 556` instead of `CA Labor Code § 510` (corrected to cite `§ 510` alongside `§ 556` and *Alvarado*). Pre-release and initial CI runs also replaced real-hospital test strings with synthetic names, moved the iOS bundle ID off `.local` to `io.github.ledbetter117.lotuspay`, added `THIRD-PARTY-NOTICES.txt` and `PRIVACY.txt` to the offline precache manifest (`18 → 20` URLs), guarded Simulator APFS `FileProtectionType.complete` attribute checks, and adapted XCUITests for iOS 18+ `Files` Move/Save buttons.
+- **Hardware-only checks outside hosted CI:** Signed `.ipa` installation/upgrade on a physical registered iPhone and hardware-enforced `FileProtectionType.complete` lock-state checks (`ios/DEVICE-CHECK.md`) require physical Apple hardware and a user signing certificate, so they are not executed by hosted GitHub runners.
 
 ## Run and verify locally
 
@@ -97,13 +106,13 @@ npm ci
 npm run dev
 ```
 
-Open `http://127.0.0.1:5179` in a browser. Run the browser verification suite with the following command.
+Open [http://127.0.0.1:5179](http://127.0.0.1:5179) in your browser. Run the full verification suite with:
 
 ```bash
 npm run verify
 ```
 
-To build a static zero-backend release archive (`release/lotuspay-v1.1.0-iphone-pwa.zip` and `release/SHA256SUMS.txt`):
+To package a deterministic standalone PWA release archive (`release/lotuspay-v1.1.0-iphone-pwa.zip` and `release/SHA256SUMS.txt`):
 
 ```bash
 npm run build
@@ -112,7 +121,7 @@ npm run package:release
 
 ## Scope, licenses, and trademarks
 
-LotusPay is a personal shift-pay estimator, not employer payroll software, legal advice, or tax advice, and is provided `"AS IS"` without warranty. I defined the nursing pay rules, multi-employer shift workflows, and test cases from bedside nursing experience on personal time, using AI-assisted coding and automated test suites; zero patient data and zero employer system integrations are included.
+LotusPay is a personal shift-pay estimator, not employer payroll software, legal advice, or tax advice, and is provided `"AS IS"` without warranty. Always check final wages and withholdings against your official pay stub. I defined the nursing pay rules, multi-employer shift workflows, and test cases from bedside nursing experience on personal time, using AI-assisted coding and automated test suites. Zero patient data and zero employer system integrations are included.
 
 - **Licenses:** Application source code is licensed under the [MIT License](LICENSE). Bundled Inter and Plus Jakarta Sans font files in the Web PWA are licensed separately under the [SIL Open Font License 1.1](public/OFL-1.1.txt) (see [Third-Party Notices](public/THIRD-PARTY-NOTICES.txt) and [Privacy Policy](PRIVACY.md)).
 - **Trademarks:** Apple, iPhone, iOS, Safari, SwiftUI, and Xcode are trademarks of Apple Inc., registered in the U.S. and other countries. LotusPay is an independent open-source project for iPhone and web browsers and is not affiliated with, endorsed by, or sponsored by Apple Inc. or any healthcare employer or financial-services company.

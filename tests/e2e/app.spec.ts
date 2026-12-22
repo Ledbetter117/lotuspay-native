@@ -305,3 +305,78 @@ test('full multi-employer RN workflow, WCAG 2.2 AA a11y, focus trap, Undo, in-pl
   expect(pageErrors, `Page errors: ${pageErrors.join('; ')}`).toEqual([]);
   expect(outboundRequests, `Unexpected outbound network requests: ${outboundRequests.join('; ')}`).toEqual([]);
 });
+
+test('nurse-first ?install=1 iPhone Safari guide, persistent banner dismissal, and offline Share App QR modal pass WCAG 2.2 AA across themes', async ({
+  page,
+  context,
+}, testInfo) => {
+  const isMobile = testInfo.project.name.includes('phone');
+  const tag = isMobile ? 'phone' : 'desktop';
+  const outboundRequests: string[] = [];
+
+  page.on('request', (req) => {
+    const url = req.url();
+    if (!url.startsWith('http://127.0.0.1:4179') && !url.startsWith('blob:') && !url.startsWith('data:')) {
+      outboundRequests.push(url);
+    }
+  });
+
+  // 1. Visiting /?install=1 opens the zero-jargon 3-step Safari Home Screen guided modal
+  await page.goto('/?install=1');
+  const installModal = page.getByTestId('install-guide-modal');
+  await expect(installModal).toBeVisible();
+  await expect(installModal).toContainText('Save LotusPay to Your iPhone (No App Store Needed)');
+  await expect(installModal).toContainText('Add to Home Screen');
+  await expectAccessible(page, `${tag} InstallGuideModal (Lotus Dawn)`);
+  if (isMobile) {
+    await page.screenshot({ path: join(SHOTS_DIR, `${tag}-07-install-guide-modal.png`) });
+  }
+
+  // Dismissing cleans ?install=1 from URL and persists in localStorage across reload
+  await page.getByTestId('install-guide-dismiss-btn').click();
+  await expect(installModal).toHaveCount(0);
+  await expect(page.getByTestId('install-guide-banner')).toHaveCount(0);
+  expect(page.url()).not.toContain('install=1');
+
+  await page.reload();
+  await expect(page.getByTestId('install-guide-modal')).toHaveCount(0);
+  await expect(page.getByTestId('install-guide-banner')).toHaveCount(0);
+
+  // 2. Open Share App QR modal from top header button (works 100% offline with zero network requests!)
+  await page.evaluate(async () => {
+    if ('serviceWorker' in navigator) await navigator.serviceWorker.ready;
+  });
+  await context.setOffline(true);
+  await page.getByTestId('header-share-app-btn').click();
+  const shareModal = page.getByTestId('share-app-modal');
+  await expect(shareModal).toBeVisible();
+  await expect(shareModal).toContainText('Share LotusPay With Another Nurse');
+  await expect(shareModal).toContainText('never your shifts, hospitals, or pay rates');
+  await expect(page.getByTestId('share-app-qr-svg')).toBeVisible();
+  await expect(page.getByTestId('share-app-qr-svg')).toHaveAttribute(
+    'aria-label',
+    /https:\/\/ledbetter117\.github\.io\/lotuspay-native\/\?install=1/
+  );
+  await expectAccessible(page, `${tag} ShareAppModal Offline (Lotus Dawn)`);
+  if (isMobile) {
+    await page.screenshot({ path: join(SHOTS_DIR, `${tag}-08-share-app-qr-modal.png`) });
+  }
+
+  await page.getByTestId('share-modal-copy-btn').click();
+  await expect(page.getByTestId('share-modal-feedback')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(shareModal).toHaveCount(0);
+  await context.setOffline(false);
+
+  // 3. Switch to Moonlit Lotus dark mode and open Share App QR modal from Profile card -> verify WCAG 2.2 AA
+  await navigateTab(page, 'profile', isMobile);
+  await expect(page.getByTestId('profile-share-app-card')).toBeVisible();
+  await page.getByTestId('theme-card-moonlit-lotus').click();
+  await page.getByTestId('profile-share-app-btn').click();
+  await expect(page.getByTestId('share-app-modal')).toBeVisible();
+  await expectAccessible(page, `${tag} ShareAppModal (Moonlit Lotus)`);
+  await page.getByTestId('share-app-close-btn').click();
+  await expect(page.getByTestId('share-app-modal')).toHaveCount(0);
+
+  expect(outboundRequests, `Unexpected outbound requests: ${outboundRequests.join('; ')}`).toEqual([]);
+});

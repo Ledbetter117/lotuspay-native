@@ -1,4 +1,6 @@
 import SwiftUI
+import CoreImage
+import CoreImage.CIFilterBuiltins
 import UniformTypeIdentifiers
 import PayCore
 import LotusData
@@ -26,8 +28,17 @@ struct ProfileView: View {
     @State private var undo = false
     @State private var message: String?
     @State private var showingLicense = false
+    @State private var showingShareQR = false
     var body: some View {
         Form {
+            Section("Share with another nurse") {
+                Button {
+                    showingShareQR = true
+                } label: {
+                    Label("Share LotusPay (QR Code)", systemImage: "qrcode")
+                }
+                .accessibilityIdentifier("shareLotusPayQRButton")
+            }
             Section("Appearance") {
                 Picker("Theme", selection: Binding(get: { book.ledger.theme }, set: { value in _ = book.change { $0.theme = value } })) {
                     ForEach(PetalTheme.choices, id: \.0) { id, label in Text(label).tag(id) }
@@ -126,6 +137,9 @@ struct ProfileView: View {
                 .petalChrome()
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showingLicense = false } } }
             }
+        }
+        .sheet(isPresented: $showingShareQR) {
+            ShareLotusPayQRSheet()
         }
         .confirmationDialog("Restore the records from immediately before the last import?", isPresented: $undo) {
             Button("Restore previous records", role: .destructive) {
@@ -351,5 +365,86 @@ private struct NetSettings: View {
             profile.perJobDeductions[job.id] = d
         }
         if book.change({ $0.netProfile = profile }) { dismiss() }
+    }
+}
+
+enum NurseShareQR {
+    static let installURLString = "https://ledbetter117.github.io/lotuspay-native/?install=1"
+    static let installURL = URL(string: installURLString)!
+
+    static func makeImage() -> UIImage? {
+        let filter = CIFilter.qrCodeGenerator()
+        filter.message = Data(installURLString.utf8)
+        filter.correctionLevel = "M"
+        guard let output = filter.outputImage else { return nil }
+        let scaled = output.transformed(by: CGAffineTransform(scaleX: 10, y: 10))
+        let context = CIContext()
+        guard let cgImage = context.createCGImage(scaled, from: scaled.extent) else { return nil }
+        return UIImage(cgImage: cgImage)
+    }
+}
+
+struct ShareLotusPayQRSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    private let qrImage = NurseShareQR.makeImage()
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 18) {
+                    Text("Have another nurse point their iPhone Camera at this code — opens straight in Safari with a 2-tap Home Screen save.")
+                        .font(.subheadline)
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(.secondary)
+
+                    if let qrImage {
+                        Image(uiImage: qrImage)
+                            .interpolation(.none)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 220, height: 220)
+                            .padding(16)
+                            .background(Color.white)
+                            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                    .stroke(Color.secondary.opacity(0.25), lineWidth: 1)
+                            )
+                            .accessibilityLabel("QR code to install LotusPay on iPhone Safari")
+                            .accessibilityIdentifier("shareQRCodeImage")
+                    }
+
+                    Text("ledbetter117.github.io/lotuspay-native")
+                        .font(.caption.monospaced())
+                        .foregroundStyle(.secondary)
+
+                    ShareLink(
+                        item: NurseShareQR.installURL,
+                        subject: Text("LotusPay — Nurse Shift Pay Planner"),
+                        message: Text("Free offline iPhone shift-pay & overtime planner for nurses (no account needed):")
+                    ) {
+                        Label("Send Link (AirDrop / Text)", systemImage: "square.and.arrow.up")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .accessibilityIdentifier("shareLotusPayLinkButton")
+
+                    Text("Shares only the blank app link — never your shifts, hospitals, or pay rates. Works offline even in Airplane Mode.")
+                        .font(.footnote)
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(.secondary)
+                }
+                .padding()
+            }
+            .navigationTitle("Share LotusPay")
+            .navigationBarTitleDisplayMode(.inline)
+            .petalChrome()
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
     }
 }

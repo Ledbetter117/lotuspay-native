@@ -31,15 +31,22 @@ if (Test-Path -LiteralPath (Join-Path $repoRoot 'scripts\package_iphone_kit.py')
 }
 
 $usbTest = Join-Path $PSScriptRoot 'windows\test_usb_install.py'
-& $python.Source -B -c 'import pymobiledevice3' 2>$null
-if ($LASTEXITCODE -eq 0) {
+$prevEap = $ErrorActionPreference
+$ErrorActionPreference = 'Continue'
+& $python.Source -B -c 'import pymobiledevice3' >$null 2>&1
+$hasPymobile = ($LASTEXITCODE -eq 0)
+$ErrorActionPreference = $prevEap
+if ($hasPymobile) {
     & $python.Source -B -m unittest $usbTest
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
 } else {
     $uv = Get-Command uv -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($uv) {
-        & $uv.Source run --no-project --no-config --no-python-downloads --offline --with pymobiledevice3==11.75.0 python -B -c 'import pymobiledevice3' 2>$null
-        if ($LASTEXITCODE -eq 0) {
+        $ErrorActionPreference = 'Continue'
+        & $uv.Source run --no-project --no-config --no-python-downloads --offline --with pymobiledevice3==11.75.0 python -B -c 'import pymobiledevice3' >$null 2>&1
+        $hasCachedUv = ($LASTEXITCODE -eq 0)
+        $ErrorActionPreference = $prevEap
+        if ($hasCachedUv) {
             & $uv.Source run --no-project --no-config --no-python-downloads --offline --with pymobiledevice3==11.75.0 python -B -m unittest $usbTest
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
         } else {

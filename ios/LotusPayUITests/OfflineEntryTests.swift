@@ -111,6 +111,13 @@ final class OfflineEntryTests: XCTestCase {
         app.tabBars.buttons["Profile"].tap()
         XCTAssertTrue(app.buttons["Use Lotus Dawn"].waitForExistence(timeout: 8))
         XCTAssertTrue(app.buttons["Import backup from Files"].exists)
+        let shareQR = app.buttons["shareLotusPayQRButton"]
+        XCTAssertTrue(shareQR.waitForExistence(timeout: 8))
+        shareQR.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["shareQRCodeImage"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["shareLotusPayLinkButton"].exists)
+        shot(app, "share-qr-sheet")
+        app.buttons["Done"].tap()
     }
 
     func testFilesBackupRestoresAnActualPaycheckAndUndoRestoresThePreImportLedger() throws {

@@ -4,6 +4,7 @@ import {
   FileCheck2,
   Home,
   Moon,
+  QrCode,
   SlidersHorizontal,
   Sun,
   WifiOff,
@@ -47,6 +48,17 @@ import { CheckPayTab } from './components/CheckPayTab';
 import { JobDetailModal } from './components/JobDetailModal';
 import { JobsTab } from './components/JobsTab';
 import { LotusLogo } from './components/LotusArt';
+import {
+  clearInstallQueryParam,
+  hasInstallQueryParam,
+  InstallGuideBanner,
+  InstallGuideModal,
+  isMobileOrIosBrowser,
+  isStandaloneDisplayMode,
+  persistInstallGuideDismissed,
+  readInstallGuideDismissed,
+  ShareAppModal,
+} from './components/NurseInstallAndShare';
 import { OverviewTab } from './components/OverviewTab';
 import { ProfileSettingsTab } from './components/ProfileSettingsTab';
 import { ShiftModal } from './components/ShiftModal';
@@ -76,14 +88,19 @@ async function verifyOfflineCacheStatus(): Promise<OfflineCacheStatus> {
   ) {
     return 'unavailable';
   }
-  const regState = window.__lotusSwRegState;
-  if (regState === 'failed' || regState === 'unsupported') {
+  const readSwRegState = () => window.__lotusSwRegState;
+  const initialRegState = readSwRegState();
+  if (initialRegState === 'failed' || initialRegState === 'unsupported') {
     return 'unavailable';
   }
   try {
     const reg = await navigator.serviceWorker.getRegistration();
+    const latestRegState = readSwRegState();
+    if (latestRegState === 'failed' || latestRegState === 'unsupported') {
+      return 'unavailable';
+    }
     if (!reg) {
-      return regState === 'pending' ? 'caching' : 'unavailable';
+      return latestRegState === 'pending' ? 'caching' : 'unavailable';
     }
     const hasActiveController = Boolean(reg.active && navigator.serviceWorker.controller);
     if (hasActiveController) {
@@ -309,6 +326,13 @@ export const App: React.FC = () => {
   const [selectedJobDetailId, setSelectedJobDetailId] = useState<string | null>(null);
   const [focusedJobId, setFocusedJobId] = useState<string | null>(null);
   const [openBlankJobSignal, setOpenBlankJobSignal] = useState(0);
+  const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [installModalOpen, setInstallModalOpen] = useState(
+    () => hasInstallQueryParam() && !isStandaloneDisplayMode()
+  );
+  const [installGuideDismissed, setInstallGuideDismissed] = useState(() =>
+    readInstallGuideDismissed()
+  );
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const undoStackRef = useRef<UndoEntry[]>([]);
 
@@ -433,9 +457,11 @@ export const App: React.FC = () => {
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
 
+    let reqSeq = 0;
     const refreshSwStatus = () => {
+      const seq = ++reqSeq;
       void verifyOfflineCacheStatus().then((status) => {
-        if (active) setSwStatus(status);
+        if (active && seq === reqSeq) setSwStatus(status);
       });
     };
 
@@ -478,10 +504,11 @@ export const App: React.FC = () => {
 
     // Never stay stuck on "Caching" forever if registration stalls or SW is absent (B-04b)
     const settleTimer = window.setTimeout(() => {
+      const seq = ++reqSeq;
       void verifyOfflineCacheStatus().then((status) => {
-        if (active) setSwStatus(status === 'ready' ? 'ready' : 'unavailable');
+        if (active && seq === reqSeq) setSwStatus(status === 'ready' ? 'ready' : 'unavailable');
       });
-    }, 8000);
+    }, 4000);
 
     return () => {
       active = false;
@@ -792,6 +819,13 @@ export const App: React.FC = () => {
 
   const handleCloseJobDetail = useCallback(() => {
     setSelectedJobDetailId(null);
+  }, []);
+
+  const handleDismissInstallGuide = useCallback(() => {
+    persistInstallGuideDismissed();
+    clearInstallQueryParam();
+    setInstallGuideDismissed(true);
+    setInstallModalOpen(false);
   }, []);
 
   const handleSaveShift = useCallback(
@@ -1170,7 +1204,18 @@ export const App: React.FC = () => {
     { id: 'profile', label: 'Profile', icon: SlidersHorizontal },
   ];
 
-  const isModalOpen = shiftModalOpen || Boolean(selectedJobDetail) || Boolean(pendingRecoveryAction);
+  const isModalOpen =
+    shiftModalOpen ||
+    Boolean(selectedJobDetail) ||
+    Boolean(pendingRecoveryAction) ||
+    shareModalOpen ||
+    installModalOpen;
+  const showInstallBanner =
+    !installModalOpen &&
+    !installGuideDismissed &&
+    !readOnlyRecovery &&
+    !isStandaloneDisplayMode() &&
+    isMobileOrIosBrowser();
   const isDark = state.theme === 'moonlit-lotus';
 
   return (
@@ -1196,14 +1241,17 @@ export const App: React.FC = () => {
             paddingRight: 'env(safe-area-inset-right)',
           }}
         >
-          <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-3">
-            <div className="flex items-center gap-2.5">
+          <div className="mx-auto flex max-w-4xl items-center justify-between gap-2 px-4 py-3 sm:gap-3">
+            <div className="flex min-w-0 items-center gap-2.5">
               <LotusLogo size={38} />
-              <div>
+              <div className="min-w-0">
                 <h1 className="font-display text-lg font-extrabold leading-tight tracking-tight">
                   LotusPay
                 </h1>
-                <p className="text-[11px] font-medium" style={{ color: 'var(--lotus-ink-muted)' }}>
+                <p
+                  className="truncate text-[11px] font-medium"
+                  style={{ color: 'var(--lotus-ink-muted)' }}
+                >
                   Multi-Employer RN Pay · On-Device
                 </p>
               </div>
@@ -1234,8 +1282,8 @@ export const App: React.FC = () => {
               })}
             </nav>
 
-            {/* Night-Shift Dark Mode Toggle + Offline Badge */}
-            <div className="flex items-center gap-2">
+            {/* Share App QR + Night-Shift Dark Mode Toggle + Offline Badge */}
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
               {!isOnline && (
                 <span
                   className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold"
@@ -1248,6 +1296,19 @@ export const App: React.FC = () => {
                   Offline
                 </span>
               )}
+              <button
+                type="button"
+                onClick={() => setShareModalOpen(true)}
+                aria-label="Share LotusPay QR code with another nurse"
+                data-testid="header-share-app-btn"
+                className="lotus-btn-secondary touch-target inline-flex items-center justify-center gap-1.5 px-3 text-xs"
+                title="Show QR code or send LotusPay install link to another nurse"
+              >
+                <QrCode className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>
+                  Share<span className="hidden sm:inline"> App</span>
+                </span>
+              </button>
               <button
                 type="button"
                 onClick={handleToggleDarkMode}
@@ -1285,6 +1346,13 @@ export const App: React.FC = () => {
             >
               {storageWarning}
             </div>
+          )}
+
+          {showInstallBanner && (
+            <InstallGuideBanner
+              onDismiss={handleDismissInstallGuide}
+              onOpenShareModal={() => setShareModalOpen(true)}
+            />
           )}
 
           {activeTab === 'overview' && (
@@ -1352,6 +1420,8 @@ export const App: React.FC = () => {
               onImportBackup={handleImportBackup}
               onLoadDemo={handleLoadDemo}
               onWipeAllData={handleWipeAllData}
+              onOpenShareModal={() => setShareModalOpen(true)}
+              onOpenInstallGuide={() => setInstallModalOpen(true)}
             />
           )}
         </main>
@@ -1431,6 +1501,10 @@ export const App: React.FC = () => {
           onConfirm={handleConfirmRecoveryAction}
         />
       )}
+
+      {shareModalOpen && <ShareAppModal onClose={() => setShareModalOpen(false)} />}
+
+      {installModalOpen && <InstallGuideModal onClose={handleDismissInstallGuide} />}
 
       {/* Toast Notification with optional Undo + dismiss */}
       {toast && (
